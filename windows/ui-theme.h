@@ -90,7 +90,21 @@ HFONT CreateUiFont(int point_size, int weight, UINT dpi);
 // Loads the embedded high-resolution app icon PNG resource (cached).
 Gdiplus::Bitmap* GetAppLogoBitmap();
 
+enum class TextAlign : uint8_t {
+  kLeft = 0,
+  kCenter = 1,
+  kRight = 2,
+};
+
 // GDI+ Fluent drawing primitives.
+void DrawUiText(Gdiplus::Graphics& g, std::wstring_view text,
+                const Gdiplus::Font& font, const Gdiplus::Color& color,
+                const Gdiplus::RectF& rect, TextAlign align = TextAlign::kLeft,
+                bool wrap = false);
+void DrawCardBox(Gdiplus::Graphics& g, const Gdiplus::RectF& rect, float radius,
+                 const ThemePalette& palette);
+void DrawGlobeIcon(Gdiplus::Graphics& g, float x, float y, float size,
+                   const Gdiplus::Color& color, UINT dpi);
 void AddRoundedRectPath(Gdiplus::GraphicsPath& path,
                         const Gdiplus::RectF& rect, float radius);
 void FillRoundedRect(Gdiplus::Graphics& g, const Gdiplus::RectF& rect,

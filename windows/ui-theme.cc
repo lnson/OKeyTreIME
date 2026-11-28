@@ -270,6 +270,42 @@ Gdiplus::Bitmap* GetAppLogoBitmap() {
   return g_app_logo_bitmap.get();
 }
 
+void DrawUiText(Gdiplus::Graphics& g, std::wstring_view text,
+                const Gdiplus::Font& font, const Gdiplus::Color& color,
+                const Gdiplus::RectF& rect, TextAlign align, bool wrap) {
+  Gdiplus::SolidBrush brush(color);
+  Gdiplus::StringFormat fmt;
+  if (align == TextAlign::kCenter) {
+    fmt.SetAlignment(Gdiplus::StringAlignmentCenter);
+  } else if (align == TextAlign::kRight) {
+    fmt.SetAlignment(Gdiplus::StringAlignmentFar);
+  } else {
+    fmt.SetAlignment(Gdiplus::StringAlignmentNear);
+  }
+  fmt.SetLineAlignment(wrap ? Gdiplus::StringAlignmentNear
+                            : Gdiplus::StringAlignmentCenter);
+  if (!wrap) {
+    fmt.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
+    fmt.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
+  }
+  g.DrawString(text.data(), static_cast<INT>(text.size()), &font, rect, &fmt,
+               &brush);
+}
+
+void DrawCardBox(Gdiplus::Graphics& g, const Gdiplus::RectF& rect, float radius,
+                 const ThemePalette& palette) {
+  FillRoundedRect(g, rect, radius, palette.card_bg);
+  StrokeRoundedRect(g, rect, radius, palette.card_border, 1.0f);
+}
+
+void DrawGlobeIcon(Gdiplus::Graphics& g, float x, float y, float size,
+                   const Gdiplus::Color& color, UINT dpi) {
+  Gdiplus::Pen pen(color, ScaleDpiF(1.2f, dpi));
+  g.DrawEllipse(&pen, x, y, size, size);
+  g.DrawEllipse(&pen, x + size * 0.26f, y, size * 0.48f, size);
+  g.DrawLine(&pen, x, y + size * 0.5f, x + size, y + size * 0.5f);
+}
+
 void AddRoundedRectPath(Gdiplus::GraphicsPath& path,
                         const Gdiplus::RectF& rect, float radius) {
   const float r =
@@ -356,14 +392,7 @@ void DrawFluentButton(Gdiplus::Graphics& g, const Gdiplus::RectF& rect,
                      is_primary ? Gdiplus::FontStyleBold
                                 : Gdiplus::FontStyleRegular,
                      Gdiplus::UnitPixel);
-  Gdiplus::SolidBrush brush(text_color);
-  Gdiplus::StringFormat fmt;
-  fmt.SetAlignment(Gdiplus::StringAlignmentCenter);
-  fmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-  fmt.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-  fmt.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-  g.DrawString(text.data(), static_cast<INT>(text.size()), &font, rect, &fmt,
-               &brush);
+  DrawUiText(g, text, font, text_color, rect, TextAlign::kCenter);
 }
 
 void DrawFluentDropdown(Gdiplus::Graphics& g, const Gdiplus::RectF& rect,
@@ -380,17 +409,10 @@ void DrawFluentDropdown(Gdiplus::Graphics& g, const Gdiplus::RectF& rect,
   const wchar_t* family = PreferredUiFontFamily();
   Gdiplus::Font font(family, ScaleDpiF(12.0f, dpi),
                      Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-  Gdiplus::SolidBrush text_brush(palette.text_primary);
-  Gdiplus::StringFormat fmt;
-  fmt.SetAlignment(Gdiplus::StringAlignmentNear);
-  fmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-  fmt.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-  fmt.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
   Gdiplus::RectF text_rect(rect.X + pad_l, rect.Y,
                            std::max(0.0f, rect.Width - pad_l - chev_area),
                            rect.Height);
-  g.DrawString(text.data(), static_cast<INT>(text.size()), &font, text_rect,
-               &fmt, &text_brush);
+  DrawUiText(g, text, font, palette.text_primary, text_rect);
 
   // Subtle downward chevron.
   const float cx = rect.GetRight() - ScaleDpiF(12.0f, dpi);
