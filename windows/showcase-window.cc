@@ -139,9 +139,8 @@ void DrawDemoTokenRow(Gdiplus::Graphics& g, float x, float y, float height,
 
 }  // namespace
 
-ShowcaseWindow::ShowcaseWindow(ShowcaseCallbacks callbacks)
-    : callbacks_(std::move(callbacks)),
-      palette_(GetThemePalette(IsAppDarkMode())) {}
+ShowcaseWindow::ShowcaseWindow(ShowcaseDelegate& delegate)
+    : delegate_(delegate), palette_(GetThemePalette(IsAppDarkMode())) {}
 
 ShowcaseWindow::~ShowcaseWindow() {
   Close();
@@ -804,8 +803,8 @@ void ShowcaseWindow::ShowLanguageMenu() {
       menu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD | TPM_NONOTIFY, pt.x,
       pt.y, hwnd_, nullptr));
   DestroyMenu(menu);
-  if (cmd >= 1 && cmd <= 3 && callbacks_.on_select_language) {
-    callbacks_.on_select_language(langs[cmd - 1]);
+  if (cmd >= 1 && cmd <= 3) {
+    delegate_.OnShowcaseSelectLanguage(langs[cmd - 1]);
   }
 }
 
@@ -815,22 +814,16 @@ void ShowcaseWindow::HandleClick(HitTargetKind target) {
       ShowLanguageMenu();
       break;
     case HitTargetKind::kButtonSwitchToUs:
-      if (callbacks_.on_switch_to_us) callbacks_.on_switch_to_us();
+      delegate_.OnShowcaseSwitchToUs();
       break;
     case HitTargetKind::kSegmentTelex:
-      if (callbacks_.on_select_style) {
-        callbacks_.on_select_style(InputStyle::kTelex);
-      }
+      delegate_.OnShowcaseSelectStyle(InputStyle::kTelex);
       break;
     case HitTargetKind::kSegmentVni:
-      if (callbacks_.on_select_style) {
-        callbacks_.on_select_style(InputStyle::kVNI);
-      }
+      delegate_.OnShowcaseSelectStyle(InputStyle::kVNI);
       break;
     case HitTargetKind::kSegmentViqr:
-      if (callbacks_.on_select_style) {
-        callbacks_.on_select_style(InputStyle::kVIQR);
-      }
+      delegate_.OnShowcaseSelectStyle(InputStyle::kVIQR);
       break;
     case HitTargetKind::kButtonGetStarted:
       Close();

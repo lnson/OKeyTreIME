@@ -6,7 +6,6 @@
 
 #include <windows.h>
 
-#include <functional>
 #include <optional>
 #include <string>
 
@@ -27,17 +26,19 @@ struct TrayState {
   bool is_english_keyboard = true;
 };
 
-struct TrayCallbacks {
-  std::function<void(InputStyle)> on_select_style;
-  std::function<void()> on_toggle_restore_invalid;
-  std::function<void()> on_toggle_launch_at_login;
-  std::function<void(AppLanguage)> on_select_language;
-  std::function<void()> on_switch_to_us;
-  std::function<void()> on_download_update;
-  std::function<void()> on_skip_update;
-  std::function<void()> on_open_showcase;
-  std::function<void()> on_open_settings;
-  std::function<void()> on_quit;
+class TrayDelegate {
+ public:
+  virtual ~TrayDelegate() = default;
+  virtual void OnTraySelectStyle(InputStyle style) = 0;
+  virtual void OnTrayToggleRestoreInvalid() = 0;
+  virtual void OnTrayToggleLaunchAtLogin() = 0;
+  virtual void OnTraySelectLanguage(AppLanguage language) = 0;
+  virtual void OnTraySwitchToUs() = 0;
+  virtual void OnTrayDownloadUpdate() = 0;
+  virtual void OnTraySkipUpdate() = 0;
+  virtual void OnTrayOpenShowcase() = 0;
+  virtual void OnTrayOpenSettings() = 0;
+  virtual void OnTrayQuit() = 0;
 };
 
 // Manages the Windows notification area (system tray) icon, dynamic vector
@@ -46,7 +47,7 @@ class TrayIcon {
  public:
   static constexpr UINT kTrayIconId = 1;
 
-  TrayIcon(HWND owner_hwnd, UINT callback_msg, TrayCallbacks callbacks);
+  TrayIcon(HWND owner_hwnd, UINT callback_msg, TrayDelegate& delegate);
   ~TrayIcon();
 
   TrayIcon(const TrayIcon&) = delete;
@@ -66,7 +67,7 @@ class TrayIcon {
   static std::wstring BuildTooltip(const TrayState& state);
   static TrayIconKind ResolveIconKind(const TrayState& state);
 
-  TrayCallbacks callbacks_;
+  TrayDelegate& delegate_;
   TrayState state_;
   HWND owner_hwnd_ = nullptr;
   HICON current_icon_ = nullptr;

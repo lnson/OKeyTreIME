@@ -92,9 +92,8 @@ void DrawTextLeft(Gdiplus::Graphics& g, std::wstring_view text,
 
 }  // namespace
 
-SettingsWindow::SettingsWindow(SettingsCallbacks callbacks)
-    : callbacks_(std::move(callbacks)),
-      palette_(GetThemePalette(IsAppDarkMode())) {}
+SettingsWindow::SettingsWindow(SettingsDelegate& delegate)
+    : delegate_(delegate), palette_(GetThemePalette(IsAppDarkMode())) {}
 
 SettingsWindow::~SettingsWindow() {
   Close();
@@ -893,8 +892,8 @@ void SettingsWindow::ShowLanguageMenu() {
       menu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD | TPM_NONOTIFY, pt.x,
       pt.y, hwnd_, nullptr));
   DestroyMenu(menu);
-  if (cmd >= 1 && cmd <= 3 && callbacks_.on_select_language) {
-    callbacks_.on_select_language(langs[cmd - 1]);
+  if (cmd >= 1 && cmd <= 3) {
+    delegate_.OnSettingsSelectLanguage(langs[cmd - 1]);
   }
 }
 
@@ -917,8 +916,8 @@ void SettingsWindow::ShowStyleMenu() {
       menu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD | TPM_NONOTIFY, pt.x,
       pt.y, hwnd_, nullptr));
   DestroyMenu(menu);
-  if (cmd >= 1 && cmd <= 4 && callbacks_.on_select_style) {
-    callbacks_.on_select_style(styles[cmd - 1]);
+  if (cmd >= 1 && cmd <= 4) {
+    delegate_.OnSettingsSelectStyle(styles[cmd - 1]);
   }
 }
 
@@ -952,50 +951,36 @@ void SettingsWindow::HandleClick(HitTargetKind target) {
       }
       break;
     case HitTargetKind::kToggleLaunchAtLogin:
-      if (callbacks_.on_set_launch_at_login) {
-        callbacks_.on_set_launch_at_login(!model_.launch_at_login);
-      }
+      delegate_.OnSettingsSetLaunchAtLogin(!model_.launch_at_login);
       break;
     case HitTargetKind::kToggleAutoCheck:
-      if (callbacks_.on_set_auto_check_updates) {
-        callbacks_.on_set_auto_check_updates(!model_.auto_check_updates);
-      }
+      delegate_.OnSettingsSetAutoCheckUpdates(!model_.auto_check_updates);
       break;
     case HitTargetKind::kButtonDownloadUpdate:
-      if (callbacks_.on_download_update) callbacks_.on_download_update();
+      delegate_.OnSettingsDownloadUpdate();
       break;
     case HitTargetKind::kButtonCheckUpdates:
-      if (!model_.is_checking_updates && callbacks_.on_check_updates_now) {
-        callbacks_.on_check_updates_now();
+      if (!model_.is_checking_updates) {
+        delegate_.OnSettingsCheckUpdatesNow();
       }
       break;
     case HitTargetKind::kLinkManualDownload:
-      if (callbacks_.on_open_releases_page) callbacks_.on_open_releases_page();
+      delegate_.OnSettingsOpenReleasesPage();
       break;
     case HitTargetKind::kToggleModernTone:
-      if (callbacks_.on_set_modern_tone) {
-        callbacks_.on_set_modern_tone(!model_.modern_tone);
-      }
+      delegate_.OnSettingsSetModernTone(!model_.modern_tone);
       break;
     case HitTargetKind::kToggleRestoreInvalid:
-      if (callbacks_.on_set_restore_invalid) {
-        callbacks_.on_set_restore_invalid(!model_.restore_invalid_words);
-      }
+      delegate_.OnSettingsSetRestoreInvalid(!model_.restore_invalid_words);
       break;
     case HitTargetKind::kToggleUoHorn:
-      if (callbacks_.on_set_uo_horn) {
-        callbacks_.on_set_uo_horn(!model_.uo_horn);
-      }
+      delegate_.OnSettingsSetUoHorn(!model_.uo_horn);
       break;
     case HitTargetKind::kToggleNgToNgh:
-      if (callbacks_.on_set_ng_to_ngh) {
-        callbacks_.on_set_ng_to_ngh(!model_.ng_to_ngh);
-      }
+      delegate_.OnSettingsSetNgToNgh(!model_.ng_to_ngh);
       break;
     case HitTargetKind::kToggleNghToNg:
-      if (callbacks_.on_set_ngh_to_ng) {
-        callbacks_.on_set_ngh_to_ng(!model_.ngh_to_ng);
-      }
+      delegate_.OnSettingsSetNghToNg(!model_.ngh_to_ng);
       break;
     case HitTargetKind::kNone:
       break;
@@ -1123,9 +1108,8 @@ LRESULT SettingsWindow::HandleMessage(UINT msg, WPARAM wparam, LPARAM lparam) {
             SetWindowTextW(edit_buffer_size_, std::to_wstring(clamped).c_str());
             updating_controls_ = false;
           }
-          if (clamped != model_.max_buffer_size &&
-              callbacks_.on_set_max_buffer_size) {
-            callbacks_.on_set_max_buffer_size(clamped);
+          if (clamped != model_.max_buffer_size) {
+            delegate_.OnSettingsSetMaxBufferSize(clamped);
           }
         }
         return 0;
@@ -1143,9 +1127,7 @@ LRESULT SettingsWindow::HandleMessage(UINT msg, WPARAM wparam, LPARAM lparam) {
         const int32_t next =
             std::clamp(model_.max_buffer_size + step, model_.min_buffer_size,
                        model_.max_allowed_buffer_size);
-        if (callbacks_.on_set_max_buffer_size) {
-          callbacks_.on_set_max_buffer_size(next);
-        }
+        delegate_.OnSettingsSetMaxBufferSize(next);
         return 1;  // Suppress default +/-1 increment.
       }
       break;
