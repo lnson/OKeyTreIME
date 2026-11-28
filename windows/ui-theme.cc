@@ -20,6 +20,10 @@ namespace {
 constexpr wchar_t kPersonalizeSubKey[] =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
 
+ULONG_PTR g_gdip_token = 0;
+std::unique_ptr<Gdiplus::Bitmap> g_app_logo_bitmap;
+bool g_app_logo_attempted = false;
+
 bool QueryPersonalizeLightFlag(const wchar_t* value_name,
                                bool default_light = true) {
   HKEY hkey = nullptr;
@@ -41,7 +45,25 @@ bool QueryPersonalizeLightFlag(const wchar_t* value_name,
 
 }  // namespace
 
+void EnsureGdiplusStarted() {
+  if (g_gdip_token != 0) {
+    return;
+  }
+  Gdiplus::GdiplusStartupInput input;
+  Gdiplus::GdiplusStartup(&g_gdip_token, &input, nullptr);
+}
+
+void ShutdownGdiplusIfStarted() {
+  g_app_logo_bitmap.reset();
+  g_app_logo_attempted = false;
+  if (g_gdip_token != 0) {
+    Gdiplus::GdiplusShutdown(g_gdip_token);
+    g_gdip_token = 0;
+  }
+}
+
 const wchar_t* PreferredUiFontFamily() {
+  EnsureGdiplusStarted();
   static const wchar_t* const kFamily = []() -> const wchar_t* {
     Gdiplus::FontFamily var_family(L"Segoe UI Variable Text");
     if (var_family.IsAvailable()) {
@@ -206,51 +228,46 @@ HFONT CreateUiFont(int point_size, int weight, UINT dpi) {
 }
 
 Gdiplus::Bitmap* GetAppLogoBitmap() {
-  static std::unique_ptr<Gdiplus::Bitmap> logo = []() {
-    HMODULE mod = GetModuleHandleW(nullptr);
-    HRSRC group_res =
-        FindResourceW(mod, MAKEINTRESOURCEW(IDI_APP_ICON), RT_GROUP_ICON);
-    if (group_res == nullptr) {
-      return std::unique_ptr<Gdiplus::Bitmap>();
-    }
-    HGLOBAL group_loaded = LoadResource(mod, group_res);
-    if (group_loaded == nullptr) {
-      return std::unique_ptr<Gdiplus::Bitmap>();
-    }
-    auto* group_data = static_cast<PBYTE>(LockResource(group_loaded));
-    if (group_data == nullptr) {
-      return std::unique_ptr<Gdiplus::Bitmap>();
-    }
-    const int icon_id = LookupIconIdFromDirectoryEx(group_data, TRUE, 256, 256,
-                                                    LR_DEFAULTCOLOR);
-    if (icon_id <= 0) {
-      return std::unique_ptr<Gdiplus::Bitmap>();
-    }
-    HRSRC icon_res = FindResourceW(mod, MAKEINTRESOURCEW(icon_id), RT_ICON);
-    if (icon_res == nullptr) {
-      return std::unique_ptr<Gdiplus::Bitmap>();
-    }
-    const DWORD size = SizeofResource(mod, icon_res);
-    HGLOBAL icon_loaded = LoadResource(mod, icon_res);
-    if (icon_loaded == nullptr || size == 0) {
-      return std::unique_ptr<Gdiplus::Bitmap>();
-    }
-    const void* data = LockResource(icon_loaded);
-    if (data == nullptr) {
-      return std::unique_ptr<Gdiplus::Bitmap>();
-    }
-    IStream* stream = SHCreateMemStream(static_cast<const BYTE*>(data), size);
-    if (stream == nullptr) {
-      return std::unique_ptr<Gdiplus::Bitmap>();
-    }
-    std::unique_ptr<Gdiplus::Bitmap> bmp(Gdiplus::Bitmap::FromStream(stream));
-    stream->Release();
-    if (bmp == nullptr || bmp->GetLastStatus() != Gdiplus::Ok) {
-      return std::unique_ptr<Gdiplus::Bitmap>();
-    }
-    return bmp;
-  }();
-  return logo.get();
+  EnsureGdiplusStarted();
+  if (g_app_logo_attempted) {
+    return g_app_logo_bitmap.get();
+  }
+  g_app_logo_attempted = true;
+
+  HMODULE mod = GetModuleHandleW(nullptr);
+  HRSRC group_res =
+      FindResourceW(mod, MAKEINTRESOURCEW(IDI_APP_ICON), RT_GROUP_ICON);
+  if (group_res == nullptr) return nullptr;
+
+  HGLOBAL group_loaded = LoadResource(mod, group_res);
+  if (group_loaded == nullptr) return nullptr;
+
+  auto* group_data = static_cast<PBYTE>(LockResource(group_loaded));
+  if (group_data == nullptr) return nullptr;
+
+  const int icon_id =
+      LookupIconIdFromDirectoryEx(group_data, TRUE, 256, 256, LR_DEFAULTCOLOR);
+  if (icon_id <= 0) return nullptr;
+
+  HRSRC icon_res = FindResourceW(mod, MAKEINTRESOURCEW(icon_id), RT_ICON);
+  if (icon_res == nullptr) return nullptr;
+
+  const DWORD size = SizeofResource(mod, icon_res);
+  HGLOBAL icon_loaded = LoadResource(mod, icon_res);
+  if (icon_loaded == nullptr || size == 0) return nullptr;
+
+  const void* data = LockResource(icon_loaded);
+  if (data == nullptr) return nullptr;
+
+  IStream* stream = SHCreateMemStream(static_cast<const BYTE*>(data), size);
+  if (stream == nullptr) return nullptr;
+
+  std::unique_ptr<Gdiplus::Bitmap> bmp(Gdiplus::Bitmap::FromStream(stream));
+  stream->Release();
+  if (bmp != nullptr && bmp->GetLastStatus() == Gdiplus::Ok) {
+    g_app_logo_bitmap = std::move(bmp);
+  }
+  return g_app_logo_bitmap.get();
 }
 
 void AddRoundedRectPath(Gdiplus::GraphicsPath& path,
@@ -419,6 +436,8 @@ HICON CreateTrayStatusIcon(TrayIconKind kind, bool dark_taskbar, UINT dpi) {
       return loaded;
     }
   }
+
+  EnsureGdiplusStarted();
 
   Gdiplus::Bitmap bmp(size, size, PixelFormat32bppARGB);
   Gdiplus::Graphics g(&bmp);

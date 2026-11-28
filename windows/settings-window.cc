@@ -121,6 +121,7 @@ void SettingsWindow::EnsureWindowClass() {
 }
 
 void SettingsWindow::Show(const SettingsViewModel& model) {
+  EnsureGdiplusStarted();
   model_ = model;
   palette_ = GetThemePalette(IsAppDarkMode());
 

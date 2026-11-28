@@ -55,6 +55,11 @@ enum class TrayIconKind : uint8_t {
   kWarning = 2,
 };
 
+// Lazily initializes GDI+ on first UI window or vector-icon use and releases
+// cached GDI+ resources before shutting GDI+ down at exit.
+void EnsureGdiplusStarted();
+void ShutdownGdiplusIfStarted();
+
 // Queries Windows Personalize registry keys for Light/Dark mode.
 bool IsAppDarkMode();
 bool IsTaskbarDarkMode();

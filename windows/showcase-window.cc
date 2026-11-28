@@ -176,6 +176,7 @@ std::wstring ShowcaseWindow::ResolveWindowTitle() const {
 }
 
 void ShowcaseWindow::Show(const ShowcaseViewModel& model) {
+  EnsureGdiplusStarted();
   model_ = model;
   palette_ = GetThemePalette(IsAppDarkMode());
 

@@ -4,14 +4,12 @@
 #include "windows/app.h"
 
 #include <commctrl.h>
-#include <objidl.h>
-
-#include <gdiplus.h>
 
 #include "okeytre-engine.h"
 #include "windows/app-version.h"
 #include "windows/localization.h"
 #include "windows/resources/resource.h"
+#include "windows/ui-theme.h"
 
 namespace okeytre::win {
 
@@ -322,20 +320,16 @@ void App::ShowShowcase(ShowcaseMode mode) {
 }
 
 int App::Run() {
-  // Initialize Common Controls v6, COM (STA for UI Automation), and GDI+.
+  // Initialize Common Controls v6 and COM (STA); GDI+ starts lazily on first
+  // UI window or vector icon render to keep idle tray RAM low.
   INITCOMMONCONTROLSEX icc{sizeof(icc),
                            ICC_STANDARD_CLASSES | ICC_UPDOWN_CLASS};
   InitCommonControlsEx(&icc);
 
   const HRESULT com_hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
-  Gdiplus::GdiplusStartupInput gdip_input;
-  ULONG_PTR gdip_token = 0;
-  Gdiplus::GdiplusStartup(&gdip_token, &gdip_input, nullptr);
-
   TerminateOlderInstances();
   if (!CreateHiddenWindow()) {
-    if (gdip_token != 0) Gdiplus::GdiplusShutdown(gdip_token);
     if (SUCCEEDED(com_hr)) CoUninitialize();
     return 1;
   }
@@ -379,9 +373,7 @@ int App::Run() {
   showcase_window_->Close();
   tray_icon_->Destroy();
 
-  if (gdip_token != 0) {
-    Gdiplus::GdiplusShutdown(gdip_token);
-  }
+  ShutdownGdiplusIfStarted();
   if (SUCCEEDED(com_hr)) {
     CoUninitialize();
   }
