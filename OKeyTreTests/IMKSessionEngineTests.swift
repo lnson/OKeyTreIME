@@ -1,0 +1,357 @@
+// Copyright (C) 2026 lnson
+// SPDX-License-Identifier: GPL-3.0-only
+
+import AppKit
+import CoreGraphics
+import Foundation
+import Testing
+@testable import OKeyTre
+
+@MainActor
+private final class MockIMKTextClient: IMKTextClientAdapter {
+    var bundleIdentifier: String?
+    var storeAsNFD: Bool = false
+
+    private(set) var committedUTF16: [UniChar] = []
+    private(set) var markedUTF16: [UniChar] = []
+    private(set) var caretLocation: Int = 0
+    private(set) var selectedLength: Int = 0
+    private(set) var overriddenKeyboard: String?
+    var reportNotFoundSelection: Bool = false
+
+    /// Simulates async Chromium/Electron IPC lag by holding pass-through keystrokes in a FIFO
+    /// queue before reflecting them in `selectedRange()` / `attributedSubstring(from:)`.
+    var simulatedPassThroughLagCount: Int = 0
+    private var pendingPassThroughQueue: [String] = []
+
+    init(
+        bundleIdentifier: String? = "com.apple.TextEdit",
+        initialText: String = "",
+        storeAsNFD: Bool = false,
+        reportNotFoundSelection: Bool = false
+    ) {
+        self.bundleIdentifier = bundleIdentifier
+        self.storeAsNFD = storeAsNFD
+        self.reportNotFoundSelection = reportNotFoundSelection
+        let normalized = storeAsNFD
+            ? initialText.decomposedStringWithCanonicalMapping
+            : initialText.precomposedStringWithCanonicalMapping
+        self.committedUTF16 = Array(normalized.utf16)
+        self.caretLocation = self.committedUTF16.count
+    }
+
+    var text: String {
+        flushPendingPassThrough()
+        let base = String(utf16CodeUnits: committedUTF16, count: committedUTF16.count)
+        return base.precomposedStringWithCanonicalMapping
+    }
+
+    var rawStoredUTF16Count: Int {
+        committedUTF16.count
+    }
+
+    var markedString: String {
+        String(utf16CodeUnits: markedUTF16, count: markedUTF16.count)
+    }
+
+    func moveCaret(to utf16Offset: Int) {
+        flushPendingPassThrough()
+        caretLocation = max(0, min(utf16Offset, committedUTF16.count))
+        selectedLength = 0
+    }
+
+    func selectedRange() -> NSRange {
+        if reportNotFoundSelection {
+            return IMKSessionEngine.notFoundRange
+        }
+        return NSRange(location: caretLocation, length: selectedLength)
+    }
+
+    func markedRange() -> NSRange {
+        guard !markedUTF16.isEmpty else {
+            return IMKSessionEngine.notFoundRange
+        }
+        return NSRange(location: caretLocation, length: markedUTF16.count)
+    }
+
+    func attributedSubstring(from range: NSRange) -> NSAttributedString? {
+        guard range.location != NSNotFound,
+              range.location >= 0,
+              range.location + range.length <= committedUTF16.count else {
+            return nil
+        }
+        let slice = Array(committedUTF16[range.location..<(range.location + range.length)])
+        return NSAttributedString(string: String(utf16CodeUnits: slice, count: slice.count))
+    }
+
+    func insertText(_ string: String, replacementRange: NSRange) {
+        // In real Chromium/Electron, `ImeCommitText` executes on the FIFO input pipe AFTER
+        // any earlier pass-through `RawKeyDown` events have already been applied in the renderer.
+        flushPendingPassThrough()
+
+        markedUTF16.removeAll()
+        let formatted = storeAsNFD
+            ? string.decomposedStringWithCanonicalMapping
+            : string.precomposedStringWithCanonicalMapping
+        let newUnits = Array(formatted.utf16)
+
+        if replacementRange.location != NSNotFound {
+            let start = max(0, min(replacementRange.location, committedUTF16.count))
+            let end = max(start, min(replacementRange.location + replacementRange.length, committedUTF16.count))
+            committedUTF16.replaceSubrange(start..<end, with: newUnits)
+            caretLocation = start + newUnits.count
+            selectedLength = 0
+        } else {
+            let start = max(0, min(caretLocation, committedUTF16.count))
+            let end = max(start, min(caretLocation + selectedLength, committedUTF16.count))
+            committedUTF16.replaceSubrange(start..<end, with: newUnits)
+            caretLocation = start + newUnits.count
+            selectedLength = 0
+        }
+    }
+
+    func setMarkedText(_ string: String, selectionRange: NSRange, replacementRange: NSRange) {
+        _ = selectionRange
+        _ = replacementRange
+        markedUTF16 = Array(string.utf16)
+    }
+
+    func overrideKeyboard(withKeyboardNamed keyboardUniqueName: String) {
+        overriddenKeyboard = keyboardUniqueName
+    }
+
+    func applyUnhandledKeyDown(_ characters: String) {
+        if characters == "\u{007F}" {
+            flushPendingPassThrough()
+            if caretLocation > 0 {
+                committedUTF16.remove(at: caretLocation - 1)
+                caretLocation -= 1
+            }
+            return
+        }
+        if simulatedPassThroughLagCount > 0 {
+            pendingPassThroughQueue.append(characters)
+            while pendingPassThroughQueue.count > simulatedPassThroughLagCount {
+                let oldest = pendingPassThroughQueue.removeFirst()
+                insertLiteral(oldest)
+            }
+        } else {
+            insertLiteral(characters)
+        }
+    }
+
+    func flushPendingPassThrough() {
+        while !pendingPassThroughQueue.isEmpty {
+            let next = pendingPassThroughQueue.removeFirst()
+            insertLiteral(next)
+        }
+    }
+
+    private func insertLiteral(_ characters: String) {
+        let formatted = storeAsNFD
+            ? characters.decomposedStringWithCanonicalMapping
+            : characters.precomposedStringWithCanonicalMapping
+        let units = Array(formatted.utf16)
+        committedUTF16.insert(contentsOf: units, at: caretLocation)
+        caretLocation += units.count
+    }
+}
+
+@MainActor
+struct IMKSessionEngineTests {
+
+    private func makeDefaultConfig(style: InputMethodStyle = .telex) -> IMKSessionEngine.Configuration {
+        IMKSessionEngine.Configuration(
+            style: style,
+            modernTone: true,
+            uoHorn: true,
+            ngToNgh: false,
+            nghToNg: false,
+            restoreInvalidWords: true,
+            maxBufferSize: InputMethodBuffer.defaultMaxBufferSize
+        )
+    }
+
+    private func typeString(
+        _ input: String,
+        into client: MockIMKTextClient,
+        using engine: IMKSessionEngine
+    ) {
+        for scalar in input.unicodeScalars {
+            let str = String(scalar)
+            let handled = engine.handleKeyDown(characters: str, client: client)
+            if !handled {
+                client.applyUnhandledKeyDown(str)
+            }
+        }
+    }
+
+    @Test("IMKSessionEngine transforms Vietnamese, auto-restores English words, and preserves Return/Tab in standard clients")
+    func standardClientTypingAndPassThroughReturnTab() {
+        var config = makeDefaultConfig(style: .telex)
+        let engine = IMKSessionEngine(
+            configurationProvider: { config },
+            onToggleVietnamese: {
+                config.style = (config.style == .off) ? .telex : .off
+            }
+        )
+        let client = MockIMKTextClient(bundleIdentifier: "com.apple.Notes")
+
+        typeString("moojt window mowis cho user, tieengs vieetj! ", into: client, using: engine)
+        #expect(client.text == "một window mới cho user, tiếng việt! ")
+        #expect(!engine.hasMarkedWord)
+
+        // Return and Tab pass through (`return false`) so native Send / Submit / Autocomplete
+        // handlers in chat apps and IDEs fire without consuming the keystroke.
+        let chatClient = MockIMKTextClient(bundleIdentifier: "com.tinyspeck.slackmacgap")
+        typeString("tieengs", into: chatClient, using: engine)
+        #expect(chatClient.text == "tiếng")
+
+        let returnConsumed = engine.handleKeyDown(characters: "\r", client: chatClient)
+        #expect(!returnConsumed)
+        #expect(chatClient.text == "tiếng")
+
+        let tabConsumed = engine.handleKeyDown(characters: "\t", client: chatClient)
+        #expect(!tabConsumed)
+        #expect(chatClient.text == "tiếng")
+    }
+
+    @Test("IMKSessionEngine handles NFD-decomposed client buffers and seeds surrounding text after caret movement")
+    func nfdClientAndSurroundingTextSeeding() {
+        let config = makeDefaultConfig(style: .telex)
+        let engine = IMKSessionEngine(configurationProvider: { config })
+        let nfdClient = MockIMKTextClient(
+            bundleIdentifier: "org.mozilla.firefox",
+            storeAsNFD: true
+        )
+
+        typeString("tieengs", into: nfdClient, using: engine)
+        #expect(nfdClient.text == "tiếng")
+        // Verify NFD storage actually expanded "ế" into 3 UTF-16 code units ("tiếng" -> 7 UTF-16 units).
+        #expect(nfdClient.rawStoredUTF16Count == 7)
+
+        // Simulate clicking at the end of an existing word ("tiêng") and typing 's' -> "tiếng".
+        let seededClient = MockIMKTextClient(
+            bundleIdentifier: "com.apple.TextEdit",
+            initialText: "xin chào tiêng",
+            storeAsNFD: true
+        )
+        engine.reset(committingTo: seededClient)
+        typeString("s", into: seededClient, using: engine)
+        #expect(seededClient.text == "xin chào tiếng")
+    }
+
+    @Test("IMKSessionEngine compensates for async Chromium/Electron selectedRange IPC lag during rapid typing")
+    func asyncElectronIPCLagCompensation() {
+        let config = makeDefaultConfig(style: .telex)
+        let engine = IMKSessionEngine(configurationProvider: { config })
+        let electronClient = MockIMKTextClient(bundleIdentifier: "com.google.Chrome")
+        electronClient.simulatedPassThroughLagCount = 2
+
+        typeString("tieengs vieetj", into: electronClient, using: engine)
+        #expect(electronClient.text == "tiếng việt")
+    }
+
+    @Test("IMKSessionEngine supports Dual-Shift raw-word restore and Dual-Command Off/On toggle without Accessibility")
+    func dualShiftAndDualCommandInIMKMode() {
+        var config = makeDefaultConfig(style: .telex)
+        let engine = IMKSessionEngine(
+            configurationProvider: { config },
+            onToggleVietnamese: {
+                config.style = (config.style == .off) ? .telex : .off
+            }
+        )
+        let client = MockIMKTextClient(bundleIdentifier: "com.apple.Safari")
+
+        typeString("tieengs", into: client, using: engine)
+        #expect(client.text == "tiếng")
+
+        // Left Shift + Right Shift restores "tiếng" -> "tieengs".
+        _ = engine.handleFlagsChanged(keyCode: KeyCodes.leftShiftKeyCode, flags: .maskShift, client: client)
+        _ = engine.handleFlagsChanged(keyCode: KeyCodes.rightShiftKeyCode, flags: .maskShift, client: client)
+        _ = engine.handleFlagsChanged(keyCode: KeyCodes.rightShiftKeyCode, flags: .maskShift, client: client)
+        _ = engine.handleFlagsChanged(keyCode: KeyCodes.leftShiftKeyCode, flags: [], client: client)
+        #expect(client.text == "tieengs")
+
+        // Left Command + Right Command toggles Off -> raw typing passes through untouched.
+        _ = engine.handleFlagsChanged(keyCode: KeyCodes.leftCommandKeyCode, flags: .maskCommand, client: client)
+        _ = engine.handleFlagsChanged(keyCode: KeyCodes.rightCommandKeyCode, flags: .maskCommand, client: client)
+        _ = engine.handleFlagsChanged(keyCode: KeyCodes.rightCommandKeyCode, flags: .maskCommand, client: client)
+        _ = engine.handleFlagsChanged(keyCode: KeyCodes.leftCommandKeyCode, flags: [], client: client)
+        #expect(config.style == .off)
+
+        typeString(" vieetj", into: client, using: engine)
+        #expect(client.text == "tieengs vieetj")
+    }
+
+    @Test("IMKSessionEngine Terminal fallback commits immediately on word boundaries and never holds whole lines in marked text")
+    func terminalImmediateWordBoundaryCommit() {
+        let config = makeDefaultConfig(style: .telex)
+        let engine = IMKSessionEngine(configurationProvider: { config })
+        let terminal = MockIMKTextClient(
+            bundleIdentifier: "com.apple.Terminal",
+            reportNotFoundSelection: true
+        )
+
+        // When marked buffer is empty, Space, Return, Tab, Backspace, and flags pass straight through.
+        #expect(!engine.handleKeyDown(characters: " ", client: terminal))
+        #expect(!engine.handleKeyDown(characters: "\r", client: terminal))
+        #expect(!engine.handleKeyDown(characters: "\t", client: terminal))
+        #expect(!engine.handleKeyDown(characters: "\u{007F}", client: terminal))
+        #expect(!engine.handleKeyDown(characters: "-", client: terminal))
+
+        // Typing a word composes in `markedString`, then commits IMMEDIATELY on Space.
+        for ch in "tieengs" {
+            let handled = engine.handleKeyDown(characters: String(ch), client: terminal)
+            #expect(handled)
+        }
+        #expect(terminal.markedString == "tiếng")
+        #expect(terminal.text == "")
+        #expect(engine.hasMarkedWord)
+
+        let spaceHandled = engine.handleKeyDown(characters: " ", client: terminal)
+        #expect(spaceHandled)
+        #expect(!engine.hasMarkedWord)
+        #expect(terminal.markedString == "")
+        #expect(terminal.text == "tiếng ")
+
+        // Tab commits the current word and returns `false` so shell Tab-completion runs.
+        for ch in "vieetj" {
+            _ = engine.handleKeyDown(characters: String(ch), client: terminal)
+        }
+        #expect(terminal.markedString == "việt")
+        let tabConsumed = engine.handleKeyDown(characters: "\t", client: terminal)
+        #expect(!tabConsumed)
+        #expect(!engine.hasMarkedWord)
+        #expect(terminal.text == "tiếng việt")
+    }
+
+    @Test("OKeyTreIMKController builds localized [OKT] menu with style checkmarks, Tap Mode item, and update notice")
+    func buildOKTInputMenu() throws {
+        let suiteName = "com.okeytre.tests.menu.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let keyTap = KeyTapManager(defaults: defaults, observeWorkspace: false)
+        keyTap.setInputMethodStyle(.vni, defaults: defaults)
+
+        let menu = OKeyTreIMKController.buildInputMenu(
+            target: nil,
+            language: .english,
+            keyTapManager: keyTap
+        )
+        let titles = menu.items.filter { !$0.isSeparatorItem }.map(\.title)
+        #expect(titles.contains("Telex"))
+        #expect(titles.contains("VNI"))
+        #expect(titles.contains("VIQR"))
+        #expect(titles.contains("Off"))
+        #expect(titles.contains("Auto-Restore Non-Vietnamese Words"))
+        #expect(titles.contains("Feature Showcase..."))
+        #expect(titles.contains("Settings..."))
+
+        let vniItem = try #require(menu.items.first(where: { $0.title == "VNI" }))
+        let telexItem = try #require(menu.items.first(where: { $0.title == "Telex" }))
+        #expect(vniItem.state == .on)
+        #expect(telexItem.state == .off)
+    }
+}

@@ -871,14 +871,12 @@ struct OKeyTreTests {
         #expect(AppLanguage.vietnamese.localized("settings.section.general") == "Thường gặp")
         #expect(AppLanguage.english.localized("settings.section.correction") == "Tones & Spelling")
         #expect(AppLanguage.vietnamese.localized("settings.section.correction") == "Bỏ dấu & Chính tả")
-        #expect(AppLanguage.english.localized("menu.input_source_warning.title", "ABC") == "⚠️ Keyboard: ABC")
-        #expect(AppLanguage.vietnamese.localized("menu.input_source_warning.title", "ABC") == "⚠️ Bàn phím: ABC")
+        #expect(AppLanguage.english.localized("menu.tap_mode") == "Tap Mode (Accessibility)")
+        #expect(AppLanguage.vietnamese.localized("menu.tap_mode") == "Chế độ Tap (Trợ năng)")
+        #expect(AppLanguage.english.localized("menu.enable_tap_mode") == "Enable Tap Mode (Accessibility)...")
+        #expect(AppLanguage.vietnamese.localized("menu.enable_tap_mode") == "Bật Chế độ Tap (Trợ năng)...")
         #expect(AppLanguage.system.displayName(in: .english) == "System Default")
         #expect(AppLanguage.system.displayName(in: .vietnamese) == "Theo hệ thống")
-
-        #expect(MenuBarStatusView.tooltipText(style: .telex, language: .english) == "ÔKêyTre: Telex")
-        #expect(MenuBarStatusView.tooltipText(style: .off, language: .english) == "ÔKêyTre: Off")
-        #expect(MenuBarStatusView.tooltipText(style: .off, language: .vietnamese) == "ÔKêyTre: Tắt")
     }
 
     @Test("PermissionManager resets stale TCC only once per ad-hoc CDHash change and skips Team-signed builds")

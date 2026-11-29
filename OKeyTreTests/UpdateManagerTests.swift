@@ -34,37 +34,45 @@ struct UpdateManagerTests {
         #expect(AppVersion("abc") == nil)
     }
 
-    @Test("parseLatestRelease extracts newer GitHub release and .dmg asset")
+    @Test("parseLatestRelease extracts newer GitHub release and .pkg / .dmg installer assets")
     func parseNewerReleasePayload() throws {
         let json = """
         {
-          "tag_name": "v0.2.1",
-          "html_url": "https://github.com/lnson/OKeyTreIME/releases/tag/v0.2.1",
+          "tag_name": "v0.4.0",
+          "html_url": "https://github.com/lnson/OKeyTreIME/releases/tag/v0.4.0",
           "draft": false,
           "prerelease": false,
           "assets": [
             {
               "name": "checksums.txt",
-              "browser_download_url": "https://github.com/lnson/OKeyTreIME/releases/download/v0.2.1/checksums.txt"
+              "browser_download_url": "https://github.com/lnson/OKeyTreIME/releases/download/v0.4.0/checksums.txt"
             },
             {
-              "name": "OKeyTre-0.2.1.dmg",
-              "browser_download_url": "https://objects.githubusercontent.com/github-production-release-asset/OKeyTre-0.2.1.dmg"
+              "name": "OKeyTre-v0.4.0.pkg",
+              "browser_download_url": "https://objects.githubusercontent.com/github-production-release-asset/OKeyTre-v0.4.0.pkg"
+            },
+            {
+              "name": "OKeyTre-0.4.0.dmg",
+              "browser_download_url": "https://objects.githubusercontent.com/github-production-release-asset/OKeyTre-0.4.0.dmg"
             }
           ]
         }
         """
-        let current = try #require(AppVersion("0.1"))
+        let current = try #require(AppVersion("0.3.3"))
         let release = try #require(
             try UpdateManager.parseLatestRelease(from: Data(json.utf8), currentVersion: current)
         )
 
-        #expect(release.tagName == "v0.2.1")
-        #expect(release.displayVersion == "0.2.1")
-        #expect(release.releasePageURL.absoluteString == "https://github.com/lnson/OKeyTreIME/releases/tag/v0.2.1")
+        #expect(release.tagName == "v0.4.0")
+        #expect(release.displayVersion == "0.4.0")
+        #expect(release.releasePageURL.absoluteString == "https://github.com/lnson/OKeyTreIME/releases/tag/v0.4.0")
         #expect(
-            release.dmgDownloadURL?.absoluteString
-                == "https://objects.githubusercontent.com/github-production-release-asset/OKeyTre-0.2.1.dmg"
+            release.pkgDownloadURL?.absoluteString
+                == "https://objects.githubusercontent.com/github-production-release-asset/OKeyTre-v0.4.0.pkg"
+        )
+        #expect(
+            release.installerDownloadURL?.absoluteString
+                == "https://objects.githubusercontent.com/github-production-release-asset/OKeyTre-v0.4.0.pkg"
         )
     }
 
@@ -252,58 +260,39 @@ struct AppDefaultsTests {
         #expect(!UpdateManager.resolvedAutoCheckEnabled(from: defaults))
     }
 
-    @Test("LaunchAtLoginManager enables by default once and preserves user opt-out across launches")
-    func launchAtLoginDefaultAndOptOut() throws {
-        let suiteName = "com.okeytre.tests.launchatlogin.\(UUID().uuidString)"
+    @Test("LegacySettingsMigrator copies standalone preferences once and Tap Mode defaults to true")
+    func legacyMigrationAndTapModeDefaults() throws {
+        let suiteName = "com.okeytre.tests.migration.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        var serviceEnabled = false
-        var registerCalls = 0
-        var unregisterCalls = 0
+        #expect(KeyTapManager.defaultTapModeEnabled)
+        #expect(KeyTapManager.resolvedTapModeEnabled(from: defaults))
 
-        let makeBackend = {
-            LaunchAtLoginManager.ServiceBackend(
-                isEnabled: { serviceEnabled },
-                requiresApproval: { false },
-                register: {
-                    registerCalls += 1
-                    serviceEnabled = true
-                },
-                unregister: {
-                    unregisterCalls += 1
-                    serviceEnabled = false
-                },
-                openLoginItemsSettings: {}
-            )
-        }
+        let legacyDomain: [String: Any] = [
+            InputMethodBuffer.inputMethodDefaultsKey: InputMethodStyle.vni.rawValue,
+            InputMethodBuffer.uoHornDefaultsKey: true,
+            AppLanguage.defaultsKey: AppLanguage.english.rawValue,
+        ]
+        LegacySettingsMigrator.migrateIfNeeded(target: defaults) { legacyDomain }
 
-        // First launch: enables Launch at Login automatically.
-        let firstLaunchManager = LaunchAtLoginManager(
-            userDefaults: defaults,
-            backend: makeBackend(),
-            observeAppActivation: false
-        )
-        #expect(!firstLaunchManager.isEnabled)
-        firstLaunchManager.enableByDefaultIfNeeded()
-        #expect(firstLaunchManager.isEnabled)
-        #expect(registerCalls == 1)
-        #expect(defaults.bool(forKey: LaunchAtLoginManager.hasConfiguredDefaultsKey))
+        #expect(defaults.bool(forKey: LegacySettingsMigrator.migrationDoneDefaultsKey))
+        #expect(defaults.string(forKey: InputMethodBuffer.inputMethodDefaultsKey) == "vni")
+        #expect(defaults.bool(forKey: InputMethodBuffer.uoHornDefaultsKey))
+        #expect(defaults.string(forKey: AppLanguage.defaultsKey) == "en")
 
-        // User explicitly turns Launch at Login off.
-        firstLaunchManager.setEnabled(false)
-        #expect(!firstLaunchManager.isEnabled)
-        #expect(unregisterCalls == 1)
+        // User changes style to VIQR and disables Tap Mode; subsequent launch preserves user choices.
+        let manager = KeyTapManager(defaults: defaults, observeWorkspace: false)
+        #expect(manager.inputMethodStyle == .vni)
+        #expect(manager.isTapModeEnabled)
 
-        // Subsequent launch: respects user opt-out and does not re-register.
-        let secondLaunchManager = LaunchAtLoginManager(
-            userDefaults: defaults,
-            backend: makeBackend(),
-            observeAppActivation: false
-        )
-        secondLaunchManager.enableByDefaultIfNeeded()
-        #expect(!secondLaunchManager.isEnabled)
-        #expect(registerCalls == 1)
+        manager.setInputMethodStyle(.viqr, defaults: defaults)
+        manager.setTapModeEnabled(false, defaults: defaults)
+        #expect(!manager.isTapModeEnabled)
+        #expect(!KeyTapManager.resolvedTapModeEnabled(from: defaults))
+
+        LegacySettingsMigrator.migrateIfNeeded(target: defaults) { legacyDomain }
+        #expect(defaults.string(forKey: InputMethodBuffer.inputMethodDefaultsKey) == "viqr")
     }
 
     @Test("InputMethodStyle.off disables transforms, remembers last active style on toggle, and DualCommandDetector handles chords")
@@ -688,7 +677,7 @@ struct AppDefaultsTests {
         let legacySuite = "com.okeytre.tests.showcase.legacy.\(UUID().uuidString)"
         let legacyDefaults = try #require(UserDefaults(suiteName: legacySuite))
         defer { legacyDefaults.removePersistentDomain(forName: legacySuite) }
-        legacyDefaults.set(true, forKey: LaunchAtLoginManager.hasConfiguredDefaultsKey)
+        legacyDefaults.set(true, forKey: ShowcaseManager.legacyLaunchAtLoginDefaultsKey)
 
         let legacyUpgradeShowcase = ShowcaseManager(
             defaults: legacyDefaults,
@@ -727,51 +716,40 @@ struct AppDefaultsTests {
         #expect(!coordinator.isShowcaseWindowOpen)
     }
 
-    @Test("KeyTapManager suspends typing transforms and word reversion when system IME or non-English keyboard is active")
-    func suspendsWhenSystemInputSourceIsNonEnglish() throws {
-        // 1. Verify InputSourceManager classifies English keyboard layouts vs system IMEs.
+    @Test("KeyTapManager only transforms keystrokes when ÔKêyTre itself is the active macOS Input Source")
+    func activatesTapModeOnlyWhenOKeyTreInputSourceIsSelected() throws {
+        #expect(InputSourceManager.isOKeyTreInputSource(
+            sourceID: "com.okeytre.inputmethod.OKeyTre",
+            bundleID: "com.okeytre.inputmethod.OKeyTre"
+        ))
+        #expect(!InputSourceManager.isOKeyTreInputSource(
+            sourceID: "com.apple.keylayout.US",
+            bundleID: nil
+        ))
+        #expect(!InputSourceManager.isOKeyTreInputSource(
+            sourceID: "com.apple.inputmethod.VietnameseIM.VietnameseTelex",
+            bundleID: "com.apple.inputmethod.VietnameseIM"
+        ))
+
+        // Preserve English keyboard layout classification checks.
         #expect(InputSourceManager.isCompatibleEnglishKeyboard(
             sourceID: "com.apple.keylayout.US",
             sourceType: "TISTypeKeyboardLayout"
         ))
-        #expect(InputSourceManager.isCompatibleEnglishKeyboard(
-            sourceID: "com.apple.keylayout.ABC",
-            sourceType: "TISTypeKeyboardLayout"
-        ))
-        #expect(InputSourceManager.isCompatibleEnglishKeyboard(
-            sourceID: "com.apple.keylayout.British",
-            sourceType: "TISTypeKeyboardLayout"
-        ))
-        // macOS built-in Vietnamese IME modes & layout must NOT be treated as compatible English layouts.
         #expect(!InputSourceManager.isCompatibleEnglishKeyboard(
             sourceID: "com.apple.inputmethod.VietnameseIM.VietnameseTelex",
             sourceType: "TISTypeKeyboardInputMode"
         ))
-        #expect(!InputSourceManager.isCompatibleEnglishKeyboard(
-            sourceID: "com.apple.inputmethod.VietnameseIM.VietnameseVNI",
-            sourceType: "TISTypeKeyboardInputMode"
-        ))
-        #expect(!InputSourceManager.isCompatibleEnglishKeyboard(
-            sourceID: "com.apple.keylayout.Vietnamese",
-            sourceType: "TISTypeKeyboardLayout"
-        ))
-        // Even an input mode whose ID contains "English" is still an input method, not a raw layout.
-        #expect(!InputSourceManager.isCompatibleEnglishKeyboard(
-            sourceID: "com.example.inputmethod.CustomEnglishMode",
-            sourceType: "TISTypeKeyboardInputMode"
-        ))
 
-        // 2. Verify KeyTapManager passes keystrokes through untouched (no transforms, no auto-restore
-        //    reversion, no Dual-Shift restore) while system IME is active, and resumes cleanly on U.S.
-        let suiteName = "com.okeytre.tests.systemime.\(UUID().uuidString)"
+        let suiteName = "com.okeytre.tests.okeytresrc.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        var systemIsEnglish = true
+        var isOKeyTreSelected = true
         let manager = KeyTapManager(
             defaults: defaults,
             observeWorkspace: false,
-            isEnglishInputSource: { systemIsEnglish }
+            isActiveInputSource: { isOKeyTreSelected }
         )
         #expect(manager.isVietnameseEnabled)
         #expect(manager.isEffectivelyActive)
@@ -794,16 +772,16 @@ struct AppDefaultsTests {
             return String(utf16CodeUnits: screen, count: screen.count)
         }
 
-        // Active on English layout: Telex transforms Vietnamese and auto-restores non-Vietnamese.
+        // Active when ÔKêyTre is selected: Telex transforms Vietnamese and auto-restores non-Vietnamese.
         #expect(typeThroughManager("tieengs user ") == "tiếng user ")
 
-        // Start a word ("rồ "), then switch to system Vietnamese IME before Dual-Shift or next word:
+        // Start a word ("rồ "), then switch macOS Input Source to U.S. (`isOKeyTreSelected = false`):
         #expect(typeThroughManager("roof ") == "rồ ")
-        systemIsEnglish = false
+        isOKeyTreSelected = false
         #expect(manager.isVietnameseEnabled)
         #expect(!manager.isEffectivelyActive)
 
-        // Dual-Shift must NOT revert the previously typed word when system IME is active.
+        // Dual-Shift and Dual-Command must NOT fire while another Input Source (e.g. U.S.) is selected.
         _ = manager.processFlagsChanged(keyCode: KeyCodes.leftShiftKeyCode, flags: .maskShift)
         let blockedRestore = manager.processFlagsChanged(
             keyCode: KeyCodes.rightShiftKeyCode,
@@ -811,7 +789,11 @@ struct AppDefaultsTests {
         )
         #expect(blockedRestore == nil)
 
-        // Typing while system IME is active produces zero actions (never transforms or reverts text).
+        _ = manager.processFlagsChanged(keyCode: KeyCodes.leftCommandKeyCode, flags: .maskCommand)
+        _ = manager.processFlagsChanged(keyCode: KeyCodes.rightCommandKeyCode, flags: .maskCommand)
+        #expect(manager.inputMethodStyle == .telex)
+
+        // Typing while U.S. is selected produces zero actions.
         for ch in "tieengs user, window ".utf16 {
             let action = [ch].withUnsafeBufferPointer { ptr in
                 manager.processKeyDown(ptr)
@@ -819,8 +801,8 @@ struct AppDefaultsTests {
             #expect(action == nil)
         }
 
-        // Switching back to English keyboard automatically resumes Telex without toggling settings.
-        systemIsEnglish = true
+        // Switching back to ÔKêyTre automatically resumes Telex without toggling settings.
+        isOKeyTreSelected = true
         #expect(manager.isEffectivelyActive)
         #expect(typeThroughManager("vieetj ") == "việt ")
     }
