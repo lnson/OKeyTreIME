@@ -102,11 +102,11 @@
         "featureList": [
           "Telex, VNI, and VIQR Vietnamese input methods",
           "Free-order diacritics and tone mark placement",
-          "Automatic raw-word restoration on word end for non-Vietnamese words",
+          "Automatic raw-word restoration on Space, punctuation, or quotes for non-Vietnamese words",
           "Ad-hoc raw-word restore via Left Shift + Right Shift (even after ending a word)",
           "Quick Vietnamese on/off toggle via Left Command + Right Command (macOS) or Left Ctrl + Right Ctrl (Windows)",
           "Smart word editing at cursor and across lines",
-          "Configurable modern tone placement (oà, uỳ) and spelling auto-correction"
+          "Configurable modern tone placement (oà, oé, uý) and spelling auto-correction"
         ]
       },
       {
@@ -126,7 +126,7 @@
             "name": "Làm sao để gõ xen kẽ từ tiếng Anh hoặc tắt nhanh bộ gõ khi đang dùng ÔKêyTre?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Mặc định ÔKêyTre tự động khôi phục các từ có tổ hợp âm không phải tiếng Việt (như user) về ký tự gốc ngay khi nhấn dấu cách hoặc dấu câu. Bạn cũng có thể nhấn đồng thời ⇧ Trái + ⇧ Phải (kể cả ngay sau dấu cách) để khôi phục thủ công, hoặc nhấn ⌘ Trái + ⌘ Phải (macOS) / Ctrl Trái + Ctrl Phải (Windows) để tắt/bật nhanh bộ gõ."
+              "text": "Mặc định ÔKêyTre tự động khôi phục các từ có tổ hợp âm không phải tiếng Việt (như user) về ký tự gốc ngay khi chuyển sang từ mới. Bạn cũng có thể nhấn đồng thời ⇧ Trái + ⇧ Phải (kể cả ngay sau dấu cách) để khôi phục thủ công, hoặc nhấn ⌘ Trái + ⌘ Phải (macOS) / Ctrl Trái + Ctrl Phải (Windows) để tắt/bật nhanh bộ gõ."
             }
           },
           {
@@ -847,8 +847,8 @@
             <polyline points="7 10 12 15 17 10"/>
             <line x1="12" y1="15" x2="12" y2="3"/>
           </svg>
-          <span lang="vi">Tải cho macOS (.dmg)</span>
-          <span lang="en">Download for macOS (.dmg)</span>
+          <span lang="vi">Tải cho macOS (.pkg)</span>
+          <span lang="en">Download for macOS (.pkg)</span>
         </a>
         <a
           id="dl-windows"
@@ -971,10 +971,10 @@
           <h3 lang="vi">Khôi phục từ gốc</h3>
           <h3 lang="en">Raw-Word Restoration</h3>
           <p lang="vi">
-            Tự động trả các từ không phải tiếng Việt (như <code>user</code>) về ký tự gốc ngay khi nhấn dấu cách hoặc dấu câu. Nhấn đồng thời <code>⇧ Trái + ⇧ Phải</code> (trong lúc gõ hoặc ngay sau dấu cách) để khôi phục từ gốc thủ công.
+            Tự động trả các từ không phải tiếng Việt (như <code>user</code>) về ký tự gốc ngay khi chuyển sang từ mới.
           </p>
           <p lang="en">
-            Automatically restores non-Vietnamese words (like <code>user</code>) to raw characters on Space or punctuation. Press <code>Left ⇧ + Right ⇧</code> together (mid-word or even after Space) for instant manual raw-word restore.
+            Automatically restores non-Vietnamese words (like <code>user</code>) to raw characters as soon as you move on to the next word.
           </p>
         </article>
 
@@ -983,10 +983,12 @@
           <h3 lang="vi">Sửa từ thông minh tại con trỏ</h3>
           <h3 lang="en">Smart Cursor Word Editing</h3>
           <p lang="vi">
-            Quay lại sửa chữ trên cùng một dòng dễ dàng (kể cả trong Terminal), hoặc đặt con trỏ vào từ bất kỳ trong các ứng dụng hỗ trợ để sửa dấu trực tiếp.
+            Quay lại sửa chữ trên cùng một dòng dễ dàng, hoặc đặt con trỏ vào từ bất kỳ trong các ứng dụng chuẩn để sửa dấu trực tiếp.
+            Trên macOS, tuỳ chọn <strong>Tích hợp sâu</strong> mở rộng hỗ trợ đầy đủ cho Terminal.
           </p>
           <p lang="en">
-            Backspace into earlier words on the same line (even in Terminal), or click directly inside any word in supported apps to edit its diacritics.
+            Backspace into earlier words on the same line, or click directly inside any word in supported apps to edit its diacritics.
+            On macOS, optional <strong>Deep Integration</strong> adds full Terminal command-line editing.
           </p>
         </article>
 
@@ -995,10 +997,10 @@
           <h3 lang="vi">Tuỳ chỉnh chính tả &amp; quy tắc dấu</h3>
           <h3 lang="en">Configurable Orthography</h3>
           <p lang="vi">
-            Bật/tắt riêng từng quy tắc: đặt dấu kiểu mới (<code>hoà, uỳ</code> thay vì <code>hòa, ùy</code>), tự sửa <code>ng + i/e → nghi/nghe</code>, <code>ngh + a/o/u → nga/ngo/ngu</code>, và <code>ưo → ươ</code>.
+            Bật/tắt riêng từng quy tắc: đặt dấu kiểu mới (<code>hoà, khoẻ, thuý</code> thay vì <code>hòa, khỏe, thúy</code>), tự sửa <code>ng + i/e → nghi/nghe</code>, <code>ngh + a/o/u → nga/ngo/ngu</code>, và <code>ưo → ươ</code>.
           </p>
           <p lang="en">
-            Toggle each rule individually: modern tone placement (<code>oà, uỳ</code> vs <code>òa, ùy</code>), <code>ng + i/e → nghi/nghe</code>, <code>ngh + a/o/u → nga/ngo/ngu</code>, and <code>ưo → ươ</code>.
+            Toggle each rule individually: modern tone placement (<code>oà, oé, uý</code> vs <code>òa, óe, úy</code>), <code>ng + i/e → nghi/nghe</code>, <code>ngh + a/o/u → nga/ngo/ngu</code>, and <code>ưo → ươ</code>.
           </p>
         </article>
 
@@ -1007,10 +1009,10 @@
           <h3 lang="vi">Tích hợp hệ thống</h3>
           <h3 lang="en">Native System Integration</h3>
           <p lang="vi">
-            Chạy gọn trên thanh menu macOS và khay hệ thống Windows, tắt/bật nhanh bằng <code>⌘ Trái + ⌘ Phải</code> (macOS) hoặc <code>Ctrl Trái + Ctrl Phải</code> (Windows), tự khởi động cùng hệ thống và cảnh báo khi bàn phím không phải tiếng Anh (U.S.).
+            Hoạt động như bàn phím hệ thống trên macOS và nằm gọn trên khay hệ thống Windows (nhấn <code>Ctrl Trái + Ctrl Phải</code> để bật/tắt).
           </p>
           <p lang="en">
-            Lives cleanly in the macOS menu bar and Windows system tray, toggles off/on via <code>Left ⌘ + Right ⌘</code> (macOS) or <code>Left Ctrl + Right Ctrl</code> (Windows), supports Launch at Login, and warns on non-English keyboard layouts.
+            Works as a native system keyboard on macOS and lives quietly in the Windows system tray (press <code>Left Ctrl + Right Ctrl</code> to toggle on/off).
           </p>
         </article>
 
@@ -1051,13 +1053,13 @@
           <li class="step">
             <div class="step-num" aria-hidden="true">1</div>
             <div>
-              <h3 lang="vi">Tải về và kéo vào Applications</h3>
-              <h3 lang="en">Download and drag to Applications</h3>
+              <h3 lang="vi">Tải về và chạy bộ cài đặt .pkg</h3>
+              <h3 lang="en">Download and run the .pkg installer</h3>
               <p lang="vi">
-                Tải file <code>.dmg</code> mới nhất từ trang <a href="https://github.com/lnson/OKeyTreIME/releases/latest">GitHub Releases</a>, mở lên và kéo <strong>OKeyTre</strong> vào thư mục <strong>Applications</strong>.
+                Tải tệp <code>OKeyTre-v*.pkg</code> mới nhất từ trang <a href="https://github.com/lnson/OKeyTreIME/releases/latest">GitHub Releases</a> và mở lên để cài đặt <strong>ÔKêyTre</strong> vào bộ gõ hệ thống macOS (<code>/Library/Input Methods</code>).
               </p>
               <p lang="en">
-                Download the latest <code>.dmg</code> from <a href="https://github.com/lnson/OKeyTreIME/releases/latest">GitHub Releases</a>, open it, and drag <strong>OKeyTre</strong> into <strong>Applications</strong>.
+                Download the latest <code>OKeyTre-v*.pkg</code> from <a href="https://github.com/lnson/OKeyTreIME/releases/latest">GitHub Releases</a> and run the installer to install <strong>ÔKêyTre</strong> into <code>/Library/Input Methods</code>.
               </p>
             </div>
           </li>
@@ -1065,13 +1067,13 @@
           <li class="step">
             <div class="step-num" aria-hidden="true">2</div>
             <div>
-              <h3 lang="vi">Cấp quyền Trợ năng &amp; dùng bàn phím U.S./ABC</h3>
-              <h3 lang="en">Grant Accessibility &amp; use the U.S./ABC layout</h3>
+              <h3 lang="vi">Chọn ÔKêyTre (ÔKT) trên thanh menu nguồn đầu vào</h3>
+              <h3 lang="en">Select ÔKêyTre (ÔKT) in the macOS Input Menu</h3>
               <p lang="vi">
-                Mở <strong>ÔKêyTre</strong>, cấp quyền <strong>Accessibility (Trợ năng)</strong> khi được hỏi và chọn bàn phím hệ thống là <strong>U.S.</strong> hoặc <strong>ABC</strong> để bắt đầu gõ!
+                Chọn <strong>ÔKêyTre (<code>ÔKT</code>)</strong> trên thanh menu bàn phím macOS (hoặc thêm trong <strong>Cài đặt hệ thống → Bàn phím → Nguồn đầu vào → Tiếng Việt</strong>) để bắt đầu gõ ngay mà không cần cấp quyền Trợ năng! <em>(Tuỳ chọn: bật <strong>Tích hợp sâu</strong> trong menu <code>ÔKT</code> nếu bạn cần hỗ trợ đầy đủ phím mũi tên trong Terminal.)</em>
               </p>
               <p lang="en">
-                Launch <strong>ÔKêyTre</strong>, grant <strong>Accessibility</strong> permission when prompted, and select the macOS <strong>U.S.</strong> or <strong>ABC</strong> keyboard layout to start typing!
+                Select <strong>ÔKêyTre (<code>ÔKT</code>)</strong> from your macOS Input Menu (or add it under <strong>System Settings → Keyboard → Input Sources → Vietnamese</strong>) and start typing right away — no Accessibility permission needed! <em>(Optional: enable <strong>Deep Integration</strong> from the <code>ÔKT</code> menu for full arrow-key editing in Terminal.)</em>
               </p>
             </div>
           </li>
@@ -1143,10 +1145,10 @@
           </summary>
           <div class="faq-answer">
             <p lang="vi">
-              Mặc định ÔKêyTre <strong>tự động khôi phục từ không phải tiếng Việt</strong> (như <code>user</code>) về ký tự gốc ngay khi bạn nhấn dấu cách hoặc dấu câu (có thể bật/tắt ngay trên thanh menu / khay hệ thống). Với những từ tiếng Anh trùng âm tiết tiếng Việt (như <code>roof </code> → <code>rồ </code>), hãy nhấn đồng thời <code>⇧ Trái + ⇧ Phải</code> (trong lúc gõ hoặc ngay sau dấu cách) để khôi phục thủ công, hoặc nhấn <code>⌘ Trái + ⌘ Phải</code> (macOS) / <code>Ctrl Trái + Ctrl Phải</code> (Windows) để tắt/bật nhanh bộ gõ.
+              Mặc định ÔKêyTre <strong>tự động khôi phục từ không phải tiếng Việt</strong> (như <code>user</code>) về ký tự gốc ngay khi bạn chuyển sang từ mới — có thể bật/tắt ngay trên thanh menu / khay hệ thống. Với những từ tiếng Anh trùng âm tiết tiếng Việt (như <code>roof </code> → <code>rồ </code>), hãy nhấn đồng thời <code>⇧ Trái + ⇧ Phải</code> (trong lúc gõ hoặc ngay sau dấu cách) để khôi phục thủ công, hoặc nhấn <code>⌘ Trái + ⌘ Phải</code> (macOS) / <code>Ctrl Trái + Ctrl Phải</code> (Windows) để tắt/bật nhanh bộ gõ.
             </p>
             <p lang="en">
-              By default, ÔKêyTre <strong>automatically restores non-Vietnamese words</strong> (such as <code>user</code>) back to raw characters as soon as you press Space or punctuation (toggleable directly from the menu bar or system tray). For English words whose Telex output happens to be a valid Vietnamese syllable (like <code>roof </code> → <code>rồ </code>), press <code>Left ⇧ + Right ⇧</code> (mid-word or right after Space) to restore manually, or press <code>Left ⌘ + Right ⌘</code> (macOS) / <code>Left Ctrl + Right Ctrl</code> (Windows) to toggle Vietnamese input off and on.
+              By default, ÔKêyTre <strong>automatically restores non-Vietnamese words</strong> (such as <code>user</code>) back to raw characters as soon as you move on to the next word — toggleable directly from the menu bar or system tray. For English words whose Telex output happens to be a valid Vietnamese syllable (like <code>roof </code> → <code>rồ </code>), press <code>Left ⇧ + Right ⇧</code> (mid-word or right after Space) to restore manually, or press <code>Left ⌘ + Right ⌘</code> (macOS) / <code>Left Ctrl + Right Ctrl</code> (Windows) to toggle Vietnamese input off and on.
             </p>
           </div>
         </details>
@@ -1158,7 +1160,7 @@
           </summary>
           <div class="faq-answer">
             <p lang="vi">
-              ÔKêyTre không dùng vùng gạch chân tạm (pre-edit underline) của bộ gõ mặc định vốn hay gây lỗi nuốt chữ hoặc nhân đôi ký tự trên thanh địa chỉ trình duyệt, Spotlight và IDE. Ngoài ra ÔKêyTre hỗ trợ tự động khôi phục từ không phải tiếng Việt khi gõ xen kẽ, bỏ dấu tự do, sửa từ ngay tại con trỏ, khôi phục nhanh bằng <code>⇧ + ⇧</code> và tuỳ chỉnh quy tắc chính tả thống nhất trên cả macOS và Windows.
+              ÔKêyTre tránh dùng vùng gạch chân tạm (pre-edit underline) của bộ gõ mặc định vốn hay gây lỗi nuốt chữ hoặc nhân đôi ký tự trên thanh địa chỉ trình duyệt, Spotlight và IDE. Ngoài ra ÔKêyTre hỗ trợ tự động khôi phục từ không phải tiếng Việt khi gõ xen kẽ, bỏ dấu tự do, sửa từ ngay tại con trỏ, khôi phục nhanh bằng <code>⇧ + ⇧</code> và tuỳ chỉnh quy tắc chính tả thống nhất trên cả macOS và Windows.
             </p>
             <p lang="en">
               ÔKêyTre avoids the pre-edit underline buffer used by stock OS IMEs that often causes swallowed or duplicated characters in browser address bars, Spotlight, and IDEs, while adding automatic restoration of non-Vietnamese words, free-order diacritics, smart cursor word editing, instant <code>⇧ + ⇧</code> restore, and consistent orthography rules across both macOS and Windows.
@@ -1168,15 +1170,15 @@
 
         <details class="faq-item">
           <summary>
-            <span lang="vi">ÔKêyTre có an toàn và riêng tư không? Vì sao macOS hỏi quyền Trợ năng hoặc Windows hiện SmartScreen?</span>
-            <span lang="en">Is ÔKêyTre safe and private, and why do macOS Accessibility or Windows SmartScreen prompts appear?</span>
+            <span lang="vi">ÔKêyTre có an toàn và riêng tư không? Khi nào cần quyền Trợ năng trên macOS?</span>
+            <span lang="en">Is ÔKêyTre safe and private, and when is macOS Accessibility permission needed?</span>
           </summary>
           <div class="faq-answer">
             <p lang="vi">
-              ÔKêyTre là phần mềm miễn phí, mã nguồn mở theo giấy phép <strong>GNU GPL-3.0</strong>, xử lý phím gõ 100% cục bộ trên máy tính của bạn và không thu thập hay gửi bất kỳ dữ liệu bàn phím nào ra ngoài. Trên macOS, quyền <strong>Accessibility (Trợ năng)</strong> là yêu cầu bắt buộc của hệ điều hành để biến đổi tổ hợp phím thành tiếng Việt có dấu. Trên Windows, bản phát hành mã nguồn mở chưa ký chứng thư thương mại có thể hiện cảnh báo SmartScreen ở lần mở đầu tiên — bạn có thể tự kiểm tra hoặc biên dịch trực tiếp từ mã nguồn trên GitHub.
+              ÔKêyTre là phần mềm miễn phí, mã nguồn mở theo giấy phép <strong>GNU GPL-3.0</strong>, xử lý phím gõ 100% cục bộ trên máy tính của bạn và không thu thập hay gửi bất kỳ dữ liệu bàn phím nào ra ngoài. Trên macOS, ÔKêyTre hoạt động như bộ gõ <code>InputMethodKit</code> tiêu chuẩn nên <strong>không cần cấp quyền Accessibility (Trợ năng)</strong> cho nhu cầu gõ hàng ngày; quyền Trợ năng hoàn toàn là tuỳ chọn và chỉ được yêu cầu khi bạn chủ động bật <strong>Tích hợp sâu</strong> để hỗ trợ đầy đủ phím mũi tên và chỉnh sửa dòng lệnh trong ứng dụng Terminal. Trên Windows, bản phát hành mã nguồn mở chưa ký chứng thư thương mại có thể hiện cảnh báo SmartScreen ở lần mở đầu tiên — bạn có thể tự kiểm tra hoặc biên dịch trực tiếp từ mã nguồn trên GitHub.
             </p>
             <p lang="en">
-              ÔKêyTre is 100% free and open source under <strong>GNU GPL-3.0</strong>, processes keystrokes strictly offline on your device, and never collects or transmits typing data. On macOS, <strong>Accessibility</strong> permission is required by the OS to transform keystrokes into accented Vietnamese. On Windows, unsigned open-source releases may trigger a SmartScreen warning on first run — you can audit the full source code or build directly from GitHub.
+              ÔKêyTre is 100% free and open source under <strong>GNU GPL-3.0</strong>, processes keystrokes strictly offline on your device, and never collects or transmits typing data. On macOS, ÔKêyTre runs as a standard <code>InputMethodKit</code> input source and <strong>does not require Accessibility permission</strong> for everyday typing — Accessibility is completely opt-in and only requested if you enable <strong>Deep Integration</strong> for full arrow-key and command-line editing in Terminal. On Windows, unsigned open-source releases may trigger a SmartScreen warning on first run — you can audit the full source code or build directly from GitHub.
             </p>
           </div>
         </details>

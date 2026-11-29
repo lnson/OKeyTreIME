@@ -11,10 +11,10 @@
 ### 1. Kiểu gõ & Gõ xen kẽ tiếng Anh
 - **Hỗ trợ nhiều kiểu gõ**, gồm có **Telex**, **VNI** và **VIQR**.
 - **Bỏ dấu tự do**: Cho phép gõ dấu thanh và dấu mũ/móc ở bất kỳ vị trí nào trong âm tiết.
-- **Tự động khôi phục từ không phải tiếng Việt**: Ngay khi kết thúc từ bằng dấu cách hoặc dấu câu, các từ chứa tổ hợp âm không thể có trong tiếng Việt (như `window`, `user`, `text`, `source`, `lexi`) sẽ tự động được trả về chuỗi phím gốc mà không cần chuyển bàn phím. Có thể bật/tắt nhanh ngay trên thanh menu / khay hệ thống hoặc trong **Cài đặt → Bỏ dấu & Chính tả**.
+- **Tự động khôi phục từ không phải tiếng Việt**: Ngay khi chuyển sang từ mới, các từ chứa tổ hợp âm không thể có trong tiếng Việt (như `window`, `user`, `text`, `source`, `lexi`) sẽ tự động được trả về chuỗi phím gốc mà không cần chuyển bàn phím. Có thể bật/tắt nhanh ngay trên thanh menu / khay hệ thống hoặc trong **Cài đặt → Bỏ dấu & Chính tả**.
 - **Khôi phục thủ công bằng hai phím Shift**: Nhấn đồng thời **⇧ Trái + ⇧ Phải** (ngay trong lúc gõ hoặc ngay cả khi đã nhấn dấu cách/dấu câu kết thúc từ, ví dụ `roof ` → `rồ `) để trả từ vừa gõ về ký tự gốc.
 - **Bật/tắt nhanh bộ gõ**: Chọn **Tắt** ngay trên menu thanh trạng thái (hoặc trong **Cài đặt → Thường gặp**), hay nhấn đồng thời **⌘ Trái + ⌘ Phải** (macOS) / **Ctrl Trái + Ctrl Phải** (Windows) để chuyển nhanh giữa **Tắt** và kiểu gõ tiếng Việt đang dùng.
-- **Tối ưu hoá việc sửa từ tại con trỏ**: Quay lại sửa chữ trên cùng một dòng dễ dàng (kể cả trong Terminal). Với các ứng dụng hỗ trợ Trợ năng (Accessibility / Windows UI Automation), chỉ cần đặt con trỏ vào từ bất kỳ để sửa dấu.
+- **Tối ưu hoá việc sửa từ tại con trỏ**: Quay lại sửa chữ trên cùng một dòng dễ dàng và đặt con trỏ trực tiếp vào từ để sửa dấu trong các ứng dụng chuẩn (`InputMethodKit` trên macOS / Windows UI Automation). Trên macOS, có thể bật tuỳ chọn **Tích hợp sâu** để hỗ trợ đầy đủ phím mũi tên và chỉnh sửa dòng lệnh trong Terminal.
 
 ### 2. Bỏ dấu & Chính tả
 Có thể bật/tắt riêng từng quy tắc trong mục **Bỏ dấu & Chính tả**:
@@ -26,7 +26,7 @@ Có thể bật/tắt riêng từng quy tắc trong mục **Bỏ dấu & Chính 
   - `"ngh + a/o/u"` thành `"nga/ngo/ngu"`
 
 ### 3. Tích hợp hệ thống
-- **macOS**: Chạy hoàn toàn trên menu bar, tích hợp với bàn phím macOS (cảnh báo và tránh xung đột khi không dùng U.S./ABC).
+- **macOS**: Tích hợp nguyên bản dưới dạng bộ gõ hệ thống (`InputMethodKit` — biểu tượng **`ÔKT`** trên thanh menu nguồn đầu vào, cài đặt qua trình cài đặt `.pkg` vào `/Library/Input Methods/OKeyTre.app`), hoạt động ngay mà không cần cấp quyền Trợ năng (Accessibility). Hỗ trợ tuỳ chọn **Tích hợp sâu** (cấp quyền Trợ năng khi người dùng chủ động bật) để gõ không gạch chân toàn hệ thống và hỗ trợ trọn vẹn phím mũi tên / chỉnh sửa dòng lệnh trong ứng dụng Terminal.
 - **Windows**: Ứng dụng Win32 C++23 thuần (không phụ thuộc .NET runtime), chạy gọn trên khay hệ thống với giao diện Fluent hỗ trợ chế độ Sáng/Tối, tự động phát hiện bố cục bàn phím hệ thống, đọc văn bản quanh con trỏ qua UI Automation và tự kiểm tra cập nhật.
 
 ### 4. Giấy phép
@@ -41,10 +41,10 @@ Bản quyền (C) 2026 `lnson`. Phân phối theo giấy phép [GNU General Publ
 ### 1. Input Methods & Seamless English Typing
 - **Multiple input styles**, including **Telex**, **VNI**, and **VIQR**.
 - **Free-order diacritics**: Type tone marks and vowel modifiers at any position within a syllable.
-- **Auto-restore non-Vietnamese words**: As soon as you end a word with Space or punctuation, words containing combinations impossible in Vietnamese (such as `window`, `user`, `text`, `source`, `lexi`) are automatically restored to their raw typed characters without switching keyboards. Toggleable directly from the menu bar / system tray or **Settings → Tones & Spelling**.
+- **Auto-restore non-Vietnamese words**: As soon as you move on to the next word, words containing combinations impossible in Vietnamese (such as `window`, `user`, `text`, `source`, `lexi`) are automatically restored to their raw typed characters without switching keyboards. Toggleable directly from the menu bar / system tray or **Settings → Tones & Spelling**.
 - **Ad-hoc restore via dual Shift**: Press **Left ⇧ + Right ⇧** simultaneously—either mid-word or even right after ending a word with Space/punctuation (e.g., `roof ` → `rồ `)—to restore the raw typed word on demand.
 - **Quickly turn Vietnamese input off/on**: Choose **Off** from the menu bar / system tray menu (or **Settings → General**), or press **Left ⌘ + Right ⌘** (macOS) / **Left Ctrl + Right Ctrl** (Windows) simultaneously to toggle between **Off** and your active Vietnamese input style.
-- **Streamlined cursor word editing**: Backspace into earlier words on the same line (even in Terminal). In Accessibility / Windows UI Automation enabled apps, click directly inside any word to edit its diacritics.
+- **Streamlined cursor word editing**: Backspace into earlier words on the same line and click directly inside any word to edit its diacritics (`InputMethodKit` on macOS / Windows UI Automation). On macOS, optional **Deep Integration** adds full arrow-key and command-line editing support in Terminal.
 
 ### 2. Tones & Spelling
 Each rule can be toggled individually under **Tones & Spelling**:
@@ -56,14 +56,18 @@ Each rule can be toggled individually under **Tones & Spelling**:
   - `"ngh + a/o/u"` to `"nga/ngo/ngu"`
 
 ### 3. System Integration
-- **macOS**: Lives entirely in the menu bar and detects non-U.S./ABC keyboard layouts to prevent input conflicts.
+- **macOS**: Native `InputMethodKit` (`IMKServer`) input source (**`ÔKT`** in the macOS Input Menu, installed via `.pkg` into `/Library/Input Methods/OKeyTre.app`) that works out of the box without Accessibility permissions, plus opt-in **Deep Integration** for underline-free typing across macOS and full arrow-key / command-line editing in Terminal.
 - **Windows**: Native pure C++23 Win32 desktop application (zero .NET runtime dependency) with a system tray icon, Fluent Light/Dark Settings & Feature Showcase windows, Windows UI Automation caret reader, keyboard layout detection, and background update checks.
 
 ### 4. Building from Source
 - **macOS**:
   ```zsh
-  bazel test //OKeyTre/ime/core/... //imec/... //invc/... //l10nc/... //windows/...
+  bazel test //...
   bazel build --config=release //:OKeyTreApp
+  ```
+  Or to build the macOS `.pkg` installer (`build/OKeyTre-v*.pkg`):
+  ```zsh
+  ./scripts/release-pkg.sh --adhoc
   ```
 - **Windows** (requires Visual Studio 2022 C++ Build Tools + Windows 10/11 SDK, Bazel/Bazelisk, and `win_flex`/`win_bison` on `PATH`):
   ```powershell
