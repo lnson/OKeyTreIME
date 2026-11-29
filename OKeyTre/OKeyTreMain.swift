@@ -403,9 +403,9 @@ final class OKeyTreAppDelegate: NSObject, NSApplicationDelegate {
         _ = InputSourceManager.shared
         _ = KeyTapManager.shared
 
-        // Silent non-prompting check: if Accessibility is already granted and Tap Mode is enabled,
-        // activate `CGEventTap` immediately without ever showing a startup permission dialog.
-        if PermissionManager.shared.isAccessibilityGranted && KeyTapManager.shared.isTapModeEnabled {
+        // Do not check or prompt for Accessibility by default; only verify and start `CGEventTap`
+        // if the user previously opted into Deep Integration (`isTapModeEnabled == true`).
+        if KeyTapManager.shared.isTapModeEnabled && PermissionManager.shared.verifyPermissionNow() {
             _ = KeyTapManager.shared.start()
         }
 

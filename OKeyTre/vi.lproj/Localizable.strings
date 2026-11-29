@@ -2,8 +2,7 @@
 "menu.input_style" = "Kiểu gõ";
 "menu.input_style.off" = "Tắt";
 "menu.restore_invalid_words" = "Tự động khôi phục từ không phải tiếng Việt";
-"menu.tap_mode" = "Chế độ Tap (Trợ năng)";
-"menu.enable_tap_mode" = "Bật Chế độ Tap (Trợ năng)...";
+"menu.deep_integration" = "Tích hợp sâu";
 "menu.update_available.title" = "✨ Đã có phiên bản mới: %@";
 "menu.language" = "Ngôn ngữ";
 "menu.showcase" = "Giới thiệu tính năng...";
@@ -32,9 +31,8 @@
 /* General & Update Settings */
 "settings.general.system.header" = "Hệ thống";
 "settings.general.input_style.description" = "Nhấn đồng thời ⌘ Trái + ⌘ Phải để chuyển nhanh giữa Tắt và kiểu gõ đang dùng.";
-"settings.general.tap_mode.title" = "Chế độ Tap (Trợ năng)";
-"settings.general.tap_mode.description" = "Tuỳ chọn nâng cấp qua quyền Trợ năng giúp gõ không gạch chân và hỗ trợ phím mũi tên trong Terminal. Khi tắt, ÔKêyTre hoạt động qua InputMethodKit tiêu chuẩn.";
-"settings.general.tap_mode.grant_button" = "Cấp quyền...";
+"settings.general.deep_integration.title" = "Tích hợp sâu";
+"settings.general.deep_integration.description" = "Hỗ trợ gõ tiếng Việt trọn vẹn trong ứng dụng Terminal (kể cả phím mũi tên và sửa dòng lệnh) cùng trải nghiệm gõ không gạch chân trên toàn macOS.";
 "settings.general.language.description" = "Chọn ngôn ngữ hiển thị cho thanh menu và cửa sổ cài đặt.";
 "settings.updates.header" = "Cập nhật";
 "settings.updates.auto_check.title" = "Tự động kiểm tra cập nhật";
@@ -71,8 +69,8 @@
 
 /* Alerts & System Input Sources */
 "input_source.unknown" = "Không rõ";
-"alert.accessibility_granted.title" = "Đã bật Chế độ Tap!";
-"alert.accessibility_granted.message" = "ÔKêyTre đang chạy ở Chế độ Tap: gõ không gạch chân và hỗ trợ đầy đủ phím mũi tên trong Terminal.";
+"alert.accessibility_granted.title" = "Đã bật Tích hợp sâu!";
+"alert.accessibility_granted.message" = "Đã kích hoạt hỗ trợ gõ tiếng Việt trọn vẹn trong ứng dụng Terminal.";
 
 /* First-Time & Feature Update Showcase */
 "showcase.window_title" = "ÔKêyTre chào bạn";
@@ -80,8 +78,8 @@
 "showcase.whats_new.title" = "Có gì mới trong ÔKêyTre %@";
 "showcase.badge.new" = "MỚI";
 "showcase.subtitle" = "Chọn bộ gõ ÔKêyTre (OKT) trên thanh menu macOS để gõ xen kẽ tiếng Việt và tiếng Anh tự nhiên.";
-"showcase.status.ready" = "Sẵn sàng gõ tiếng Việt qua InputMethodKit!";
-"showcase.status.ready_tap_mode" = "Sẵn sàng gõ tiếng Việt! Đang chạy ở Chế độ Tap (Trợ năng).";
+"showcase.status.ready" = "Sẵn sàng gõ tiếng Việt! Hãy thử ngay tại ô bên dưới.";
+"showcase.status.ready_deep_integration" = "Sẵn sàng gõ tiếng Việt! Đang bật Tích hợp sâu.";
 "showcase.card.diacritics.title" = "Bỏ dấu tự do";
 "showcase.card.diacritics.desc" = "Gõ dấu thanh và dấu mũ/móc ở bất kỳ vị trí nào trong âm tiết, nhấn z để xoá dấu.";
 "showcase.card.auto_restore.title" = "Tự động khôi phục từ ngoại ngữ";

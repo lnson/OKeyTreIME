@@ -437,14 +437,14 @@ if [[ "$NOTARIZED" -eq 1 ]]; then
   RELEASE_NOTES=$(cat <<EOF
 ### Installation (macOS 14.0+, Apple Silicon & Intel)
 1. Download and open \`$(basename "$PKG_PATH")\` — the installer automatically installs, enables, and activates **ÔKêyTre (\`OKT\`)** in your macOS menu bar.
-2. *(Optional)* Choose **Enable Tap Mode (Accessibility)…** from the \`OKT\` menu for underline-free typing and full arrow-key editing in Terminal.
+2. *(Optional)* Turn on **Deep Integration** in **OKT → Settings…** (or from the \`OKT\` menu) for full Vietnamese typing support in the **Terminal** app.
 EOF
 )
 else
   RELEASE_NOTES=$(cat <<EOF
 ### Installation (macOS 14.0+, Apple Silicon & Intel)
 1. Download \`$(basename "$PKG_PATH")\` and open it via **System Settings → Privacy & Security → Open Anyway** (or run \`sudo installer -pkg ~/Downloads/$(basename "$PKG_PATH") -target /\`) — the installer automatically installs, enables, and activates **ÔKêyTre (\`OKT\`)** in your macOS menu bar.
-2. *(Optional)* Choose **Enable Tap Mode (Accessibility)…** from the \`OKT\` menu for underline-free typing and full arrow-key editing in Terminal.
+2. *(Optional)* Turn on **Deep Integration** in **OKT → Settings…** (or from the \`OKT\` menu) for full Vietnamese typing support in the **Terminal** app.
 EOF
 )
 fi

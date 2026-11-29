@@ -159,24 +159,11 @@ private struct GeneralSettingsPane: View {
                     )
                 }
 
-                if permissionManager.isAccessibilityGranted {
-                    Toggle(isOn: keyTapManager.tapModeBinding) {
-                        SettingLabel(
-                            title: appLanguage.localized("settings.general.tap_mode.title"),
-                            description: appLanguage.localized("settings.general.tap_mode.description")
-                        )
-                    }
-                } else {
-                    LabeledContent {
-                        Button(appLanguage.localized("settings.general.tap_mode.grant_button")) {
-                            permissionManager.openAccessibilitySettings()
-                        }
-                    } label: {
-                        SettingLabel(
-                            title: appLanguage.localized("settings.general.tap_mode.title"),
-                            description: appLanguage.localized("settings.general.tap_mode.description")
-                        )
-                    }
+                Toggle(isOn: keyTapManager.deepIntegrationBinding) {
+                    SettingLabel(
+                        title: appLanguage.localized("settings.general.deep_integration.title"),
+                        description: appLanguage.localized("settings.general.deep_integration.description")
+                    )
                 }
             }
 
@@ -243,7 +230,9 @@ private struct GeneralSettingsPane: View {
         .formStyle(.grouped)
         .navigationTitle(appLanguage.localized("settings.section.general"))
         .onAppear {
-            _ = permissionManager.verifyPermissionNow()
+            if keyTapManager.isTapModeEnabled {
+                _ = permissionManager.verifyPermissionNow()
+            }
         }
     }
 }

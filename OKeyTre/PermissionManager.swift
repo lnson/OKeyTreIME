@@ -103,20 +103,34 @@ final class PermissionManager: ObservableObject {
         guard !isAutomatedEnvironment else { return }
 
         refreshWorkspaceSnapshot()
+        // Never call `CGEvent.tapCreate` during passive initialization, since `CGEventTapCreate`
+        // triggers macOS's native Accessibility permission dialog on untrusted apps.
         let initialTrusted = Self.checkLiveAccessibilityTrusted(
             probePids: currentProbePids(),
-            includeTapProbe: true
+            includeTapProbe: false
         )
         self.isAccessibilityGranted = initialTrusted
         snapshotLock.withLock { $0.isGranted = initialTrusted }
 
         observeSystemPermissionNotifications()
         observeWorkspaceNotifications()
-        startBackgroundMonitor()
+        if KeyTapManager.resolvedTapModeEnabled() {
+            startBackgroundMonitor()
+        }
     }
 
-    /// Synchronously verifies live `WindowServer` + cross-process Accessibility authorization
-    /// without relying on `AXIsProcessTrusted()`'s stale per-process cache.
+    func setMonitoringEnabled(_ enabled: Bool) {
+        guard !isAutomatedEnvironment else { return }
+        if enabled {
+            startBackgroundMonitor()
+        } else {
+            stopBackgroundMonitor()
+        }
+    }
+
+    /// Synchronously verifies live cross-process Accessibility authorization without prompting.
+    /// Only probes `CGEvent.tapCreate` once cross-process AX IPC already succeeded, avoiding any
+    /// system permission dialog when untrusted.
     @discardableResult
     func verifyPermissionNow() -> Bool {
         guard !isAutomatedEnvironment else { return isAccessibilityGranted }
@@ -312,6 +326,11 @@ final class PermissionManager: ObservableObject {
         monitorTimer = timer
     }
 
+    private func stopBackgroundMonitor() {
+        monitorTimer?.cancel()
+        monitorTimer = nil
+    }
+
     private func triggerImmediateBackgroundChecks() {
         let snapshotLock = self.snapshotLock
         monitorQueue.async { [weak self] in
@@ -403,8 +422,10 @@ final class PermissionManager: ObservableObject {
             }
         }
         // If running system processes (Dock, ControlCenter, Finder) all rejected the query
-        // (e.g. `.cannotComplete` `-25204` after TCC row deletion), cross-process AX is revoked.
-        return !testedAny
+        // (or if none were found yet), treat cross-process AX as not granted so we never fall
+        // through to `CGEvent.tapCreate` on an untrusted process.
+        _ = testedAny
+        return false
     }
 
     nonisolated static func runAccessibilityRegistrationHelperAndExit() -> Never {

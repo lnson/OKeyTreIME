@@ -166,24 +166,15 @@ final class OKeyTreIMKController: IMKInputController {
         restoreItem.state = keyTapManager.restoreInvalidWords ? .on : .off
         menu.addItem(restoreItem)
 
-        if permissionManager.isAccessibilityGranted {
-            let tapModeItem = NSMenuItem(
-                title: language.localized("menu.tap_mode"),
-                action: #selector(OKeyTreIMKController.toggleTapModeFromMenu(_:)),
-                keyEquivalent: ""
-            )
-            tapModeItem.target = target
-            tapModeItem.state = keyTapManager.isTapModeEnabled ? .on : .off
-            menu.addItem(tapModeItem)
-        } else {
-            let grantTapItem = NSMenuItem(
-                title: language.localized("menu.enable_tap_mode"),
-                action: #selector(OKeyTreIMKController.enableTapModeAccessibilityFromMenu(_:)),
-                keyEquivalent: ""
-            )
-            grantTapItem.target = target
-            menu.addItem(grantTapItem)
-        }
+        let deepIntegrationItem = NSMenuItem(
+            title: language.localized("menu.deep_integration"),
+            action: #selector(OKeyTreIMKController.toggleDeepIntegrationFromMenu(_:)),
+            keyEquivalent: ""
+        )
+        deepIntegrationItem.target = target
+        let isDeepActive = keyTapManager.isTapModeEnabled && permissionManager.isAccessibilityGranted
+        deepIntegrationItem.state = isDeepActive ? .on : .off
+        menu.addItem(deepIntegrationItem)
 
         menu.addItem(.separator())
 
@@ -228,13 +219,9 @@ final class OKeyTreIMKController: IMKInputController {
         KeyTapManager.shared.setRestoreInvalidWords(next)
     }
 
-    @objc func toggleTapModeFromMenu(_ sender: Any?) {
-        let next = !KeyTapManager.shared.isTapModeEnabled
-        KeyTapManager.shared.setTapModeEnabled(next)
-    }
-
-    @objc func enableTapModeAccessibilityFromMenu(_ sender: Any?) {
-        PermissionManager.shared.openAccessibilitySettings()
+    @objc func toggleDeepIntegrationFromMenu(_ sender: Any?) {
+        let next = !KeyTapManager.shared.isDeepIntegrationActive
+        KeyTapManager.shared.requestDeepIntegration(next)
     }
 
     @objc func downloadUpdateFromMenu(_ sender: Any?) {

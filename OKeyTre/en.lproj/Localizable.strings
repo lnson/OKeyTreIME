@@ -2,8 +2,7 @@
 "menu.input_style" = "Input Method";
 "menu.input_style.off" = "Off";
 "menu.restore_invalid_words" = "Auto-Restore Non-Vietnamese Words";
-"menu.tap_mode" = "Tap Mode (Accessibility)";
-"menu.enable_tap_mode" = "Enable Tap Mode (Accessibility)...";
+"menu.deep_integration" = "Deep Integration";
 "menu.update_available.title" = "✨ New Version Available: %@";
 "menu.language" = "Language";
 "menu.showcase" = "Feature Showcase...";
@@ -32,9 +31,8 @@
 /* General & Update Settings */
 "settings.general.system.header" = "System";
 "settings.general.input_style.description" = "Press Left ⌘ + Right ⌘ simultaneously to quickly toggle between Off and your active input method.";
-"settings.general.tap_mode.title" = "Tap Mode (Accessibility)";
-"settings.general.tap_mode.description" = "Optional upgrade using macOS Accessibility for underline-free typing and full arrow-key editing in Terminal. Without it, ÔKêyTre works via standard InputMethodKit.";
-"settings.general.tap_mode.grant_button" = "Enable...";
+"settings.general.deep_integration.title" = "Deep Integration";
+"settings.general.deep_integration.description" = "Enable full Vietnamese typing support in the Terminal app (including arrow keys and command-line editing) and underline-free typing across macOS.";
 "settings.general.language.description" = "Choose the display language for menus and settings.";
 "settings.updates.header" = "Updates";
 "settings.updates.auto_check.title" = "Automatically check for updates";
@@ -71,8 +69,8 @@
 
 /* Alerts & System Input Sources */
 "input_source.unknown" = "Unknown";
-"alert.accessibility_granted.title" = "Tap Mode Activated!";
-"alert.accessibility_granted.message" = "ÔKêyTre is now running in Tap Mode with underline-free typing and full Terminal arrow-key support.";
+"alert.accessibility_granted.title" = "Deep Integration Enabled!";
+"alert.accessibility_granted.message" = "Full Vietnamese typing support in the Terminal app is now active.";
 
 /* First-Time & Feature Update Showcase */
 "showcase.window_title" = "Hey there!";
@@ -80,8 +78,8 @@
 "showcase.whats_new.title" = "What's New in ÔKêyTre %@";
 "showcase.badge.new" = "NEW";
 "showcase.subtitle" = "Select ÔKêyTre (OKT) in your macOS Input Menu for effortless bilingual Vietnamese and English typing.";
-"showcase.status.ready" = "Ready to type via InputMethodKit!";
-"showcase.status.ready_tap_mode" = "Ready to type! Tap Mode (Accessibility) is active.";
+"showcase.status.ready" = "Ready to type! Try the shortcuts in the box below.";
+"showcase.status.ready_deep_integration" = "Ready to type! Deep Integration is active.";
 "showcase.card.diacritics.title" = "Free-order diacritics";
 "showcase.card.diacritics.desc" = "Type tone marks and vowel modifiers anywhere in a syllable, or press z to strip marks.";
 "showcase.card.auto_restore.title" = "Auto-restore non-Vietnamese";

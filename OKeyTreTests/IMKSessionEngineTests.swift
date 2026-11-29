@@ -326,7 +326,7 @@ struct IMKSessionEngineTests {
         #expect(terminal.text == "tiếng việt")
     }
 
-    @Test("OKeyTreIMKController builds localized [OKT] menu with style checkmarks, Tap Mode item, and update notice")
+    @Test("OKeyTreIMKController builds localized [OKT] menu with style checkmarks and Deep Integration option")
     func buildOKTInputMenu() throws {
         let suiteName = "com.okeytre.tests.menu.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
@@ -346,12 +346,23 @@ struct IMKSessionEngineTests {
         #expect(titles.contains("VIQR"))
         #expect(titles.contains("Off"))
         #expect(titles.contains("Auto-Restore Non-Vietnamese Words"))
+        #expect(titles.contains("Deep Integration"))
         #expect(titles.contains("Feature Showcase..."))
         #expect(titles.contains("Settings..."))
 
         let vniItem = try #require(menu.items.first(where: { $0.title == "VNI" }))
         let telexItem = try #require(menu.items.first(where: { $0.title == "Telex" }))
+        let deepItem = try #require(menu.items.first(where: { $0.title == "Deep Integration" }))
         #expect(vniItem.state == .on)
         #expect(telexItem.state == .off)
+        #expect(deepItem.state == .off)
+
+        let viMenu = OKeyTreIMKController.buildInputMenu(
+            target: nil,
+            language: .vietnamese,
+            keyTapManager: keyTap
+        )
+        let viTitles = viMenu.items.filter { !$0.isSeparatorItem }.map(\.title)
+        #expect(viTitles.contains("Tích hợp sâu"))
     }
 }

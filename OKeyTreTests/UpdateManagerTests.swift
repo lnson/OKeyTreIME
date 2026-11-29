@@ -260,14 +260,14 @@ struct AppDefaultsTests {
         #expect(!UpdateManager.resolvedAutoCheckEnabled(from: defaults))
     }
 
-    @Test("LegacySettingsMigrator copies standalone preferences once and Tap Mode defaults to true")
-    func legacyMigrationAndTapModeDefaults() throws {
+    @Test("LegacySettingsMigrator copies standalone preferences once and Deep Integration defaults to false")
+    func legacyMigrationAndDeepIntegrationDefaults() throws {
         let suiteName = "com.okeytre.tests.migration.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        #expect(KeyTapManager.defaultTapModeEnabled)
-        #expect(KeyTapManager.resolvedTapModeEnabled(from: defaults))
+        #expect(!KeyTapManager.defaultTapModeEnabled)
+        #expect(!KeyTapManager.resolvedTapModeEnabled(from: defaults))
 
         let legacyDomain: [String: Any] = [
             InputMethodBuffer.inputMethodDefaultsKey: InputMethodStyle.vni.rawValue,
@@ -281,15 +281,15 @@ struct AppDefaultsTests {
         #expect(defaults.bool(forKey: InputMethodBuffer.uoHornDefaultsKey))
         #expect(defaults.string(forKey: AppLanguage.defaultsKey) == "en")
 
-        // User changes style to VIQR and disables Tap Mode; subsequent launch preserves user choices.
+        // Deep Integration stays off by default; opting in persists across launches.
         let manager = KeyTapManager(defaults: defaults, observeWorkspace: false)
         #expect(manager.inputMethodStyle == .vni)
-        #expect(manager.isTapModeEnabled)
+        #expect(!manager.isTapModeEnabled)
 
         manager.setInputMethodStyle(.viqr, defaults: defaults)
-        manager.setTapModeEnabled(false, defaults: defaults)
-        #expect(!manager.isTapModeEnabled)
-        #expect(!KeyTapManager.resolvedTapModeEnabled(from: defaults))
+        manager.setTapModeEnabled(true, defaults: defaults)
+        #expect(manager.isTapModeEnabled)
+        #expect(KeyTapManager.resolvedTapModeEnabled(from: defaults))
 
         LegacySettingsMigrator.migrateIfNeeded(target: defaults) { legacyDomain }
         #expect(defaults.string(forKey: InputMethodBuffer.inputMethodDefaultsKey) == "viqr")

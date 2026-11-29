@@ -161,7 +161,7 @@ final class KeyTapManager: ObservableObject {
     static let shared = KeyTapManager()
 
     nonisolated static let tapModeDefaultsKey = "tapModeEnabled"
-    nonisolated static let defaultTapModeEnabled = true
+    nonisolated static let defaultTapModeEnabled = false
 
     private nonisolated static let sharedPortBox = TapPortBox()
 
@@ -211,6 +211,30 @@ final class KeyTapManager: ObservableObject {
         )
     }
 
+    var isDeepIntegrationActive: Bool {
+        isTapModeEnabled && PermissionManager.shared.isAccessibilityGranted
+    }
+
+    var deepIntegrationBinding: Binding<Bool> {
+        Binding(
+            get: { self.isDeepIntegrationActive },
+            set: { self.requestDeepIntegration($0) }
+        )
+    }
+
+    func requestDeepIntegration(_ enabled: Bool) {
+        if enabled {
+            setTapModeEnabled(true)
+            PermissionManager.shared.setMonitoringEnabled(true)
+            if !PermissionManager.shared.verifyPermissionNow() {
+                PermissionManager.shared.openAccessibilitySettings()
+            }
+        } else {
+            setTapModeEnabled(false)
+            PermissionManager.shared.setMonitoringEnabled(false)
+        }
+    }
+
     static func resolvedTapModeEnabled(from defaults: UserDefaults = .standard) -> Bool {
         defaults.object(forKey: tapModeDefaultsKey) as? Bool ?? defaultTapModeEnabled
     }
@@ -226,11 +250,13 @@ final class KeyTapManager: ObservableObject {
             return
         }
         if enabled {
+            PermissionManager.shared.setMonitoringEnabled(true)
             if PermissionManager.shared.verifyPermissionNow() {
                 _ = start()
             }
         } else {
             stop()
+            PermissionManager.shared.setMonitoringEnabled(false)
         }
     }
 

@@ -243,21 +243,13 @@ struct ShowcaseView: View {
                 .foregroundStyle(.green)
 
             Text(
-                permissionManager.isAccessibilityGranted && keyTapManager.isTapModeEnabled
-                    ? appLanguage.localized("showcase.status.ready_tap_mode")
+                keyTapManager.isTapModeEnabled && permissionManager.isAccessibilityGranted
+                    ? appLanguage.localized("showcase.status.ready_deep_integration")
                     : appLanguage.localized("showcase.status.ready")
             )
             .font(.subheadline.weight(.medium))
 
             Spacer(minLength: 8)
-
-            if !permissionManager.isAccessibilityGranted {
-                Button(appLanguage.localized("menu.enable_tap_mode")) {
-                    permissionManager.openAccessibilitySettings()
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
