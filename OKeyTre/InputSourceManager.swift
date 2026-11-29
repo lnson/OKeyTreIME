@@ -302,6 +302,7 @@ final class InputSourceManager: ObservableObject {
                 CFPreferencesAppSynchronize("com.apple.HIToolbox" as CFString)
                 postInputSourceChangedNotifications(didSelect: true)
             }
+            refreshMenuAgents()
         }
 
         return isEnabled
@@ -450,6 +451,15 @@ final class InputSourceManager: ObservableObject {
                 nil,
                 true
             )
+        }
+    }
+
+    private static func refreshMenuAgents() {
+        for id in ["com.apple.TextInputMenuAgent", "com.apple.TextInputSwitcher"] {
+            for running in NSRunningApplication.runningApplications(withBundleIdentifier: id)
+            where !running.isTerminated {
+                _ = running.forceTerminate()
+            }
         }
     }
 }
