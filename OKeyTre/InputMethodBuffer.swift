@@ -77,6 +77,7 @@ final class InputMethodBuffer {
     static let maxAllowedBufferSize = Int(OKT_BUFFER_MAX_SIZE)
 
     private let rawBuffer: OpaquePointer
+    private let useAccessibilityCaretReader: Bool
 
     var style: InputMethodStyle {
         didSet {
@@ -137,7 +138,8 @@ final class InputMethodBuffer {
         ngToNgh: Bool = false,
         nghToNg: Bool = false,
         restoreInvalidWords: Bool = defaultRestoreInvalidWords,
-        maxBufferSize: Int = defaultMaxBufferSize
+        maxBufferSize: Int = defaultMaxBufferSize,
+        useAccessibilityCaretReader: Bool = true
     ) {
         self.rawBuffer = okeytre_buffer_create(
             style.cStyle,
@@ -147,6 +149,7 @@ final class InputMethodBuffer {
             nghToNg,
             Int32(maxBufferSize)
         )!
+        self.useAccessibilityCaretReader = useAccessibilityCaretReader
         okeytre_buffer_set_restore_invalid_words(self.rawBuffer, restoreInvalidWords)
         self.style = style
     }
@@ -197,8 +200,13 @@ final class InputMethodBuffer {
         }
     }
 
+    func consumeCaretReadRequest() -> Bool {
+        okeytre_buffer_consume_caret_read_request(rawBuffer)
+    }
+
     private func seedCaretIfNeeded() {
-        guard okeytre_buffer_consume_caret_read_request(rawBuffer) else { return }
+        guard useAccessibilityCaretReader else { return }
+        guard consumeCaretReadRequest() else { return }
         guard let surrounding = CaretTextReader.getSurroundingText() else { return }
         seedWithSurroundingText(surrounding.wordUTF16, caretOffset: surrounding.caretOffset)
     }
