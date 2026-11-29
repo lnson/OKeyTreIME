@@ -879,6 +879,14 @@ struct OKeyTreTests {
         #expect(AppLanguage.vietnamese.localized("settings.general.deep_integration.description").contains("Terminal"))
         #expect(AppLanguage.system.displayName(in: .english) == "System Default")
         #expect(AppLanguage.system.displayName(in: .vietnamese) == "Theo hệ thống")
+
+        let testBundle = Bundle(for: InputSourceManager.self)
+        let enBundle = testBundle.path(forResource: "en", ofType: "lproj").flatMap(Bundle.init(path:))
+        let viBundle = testBundle.path(forResource: "vi", ofType: "lproj").flatMap(Bundle.init(path:))
+        #expect(enBundle?.localizedString(forKey: "CFBundleName", value: nil, table: "InfoPlist") == "ÔKêyTre")
+        #expect(enBundle?.localizedString(forKey: "CFBundleDisplayName", value: nil, table: "InfoPlist") == "Vietnamese IME")
+        #expect(viBundle?.localizedString(forKey: "CFBundleName", value: nil, table: "InfoPlist") == "ÔKêyTre")
+        #expect(viBundle?.localizedString(forKey: "CFBundleDisplayName", value: nil, table: "InfoPlist") == "Bàn phím tiếng Việt")
     }
 
     @Test("PermissionManager resets stale TCC only once per ad-hoc CDHash change and skips Team-signed builds")
