@@ -271,10 +271,26 @@ TEST(InputMethodBufferTest,
   ime.Reset();
   EXPECT_EQ(SimulateTyping(ime, u"tesst towwn boook "), u"test town book ");
 
-  // 4. Backspacing over the space into an auto-restored English word keeps it
-  // in restored raw mode so appending 's' stays literal ("lexis").
+  // 4. Backspacing over ONLY the space into an auto-restored English word keeps
+  // it in restored raw mode so appending 's' stays literal ("lexis"), whereas
+  // backspacing into the word's characters unlocks Vietnamese composition so a
+  // mistyped word like "howpjj " can be corrected to "hợp " without deleting
+  // the leading consonant(s).
   ime.Reset();
   EXPECT_EQ(SimulateTyping(ime, u"lexi \x7Fs "), u"lexis ");
+
+  ime.Reset();
+  EXPECT_EQ(SimulateTyping(ime, u"howpjj \x7F\x7F\x7F\x7F\x7Fwpj "), u"hợp ");
+
+  ime.Reset();
+  EXPECT_EQ(SimulateTyping(ime, u"howpjj \x7F\x7F\x7F\x7F\x7F\x7Fowpj "),
+            u"hợp ");
+
+  // Fixing a typo at the end of an auto-restored English word still re-triggers
+  // auto-restore on the next word boundary ("windox " -> "windo" + "w " ->
+  // "window ").
+  ime.Reset();
+  EXPECT_EQ(SimulateTyping(ime, u"windox \x7F\x7Fw "), u"window ");
 
   // 5. Works across VNI and VIQR modes as well.
   ime.SetStyle(InputMethodStyle::kVNI);

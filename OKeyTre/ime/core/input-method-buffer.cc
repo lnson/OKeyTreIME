@@ -355,6 +355,7 @@ void InputMethodBuffer::BackSpace() noexcept {
     return;
   }
   if (history->is_restored) {
+    history->is_restored = false;
     history->raw_keystrokes.pop_back();
     return;
   }
