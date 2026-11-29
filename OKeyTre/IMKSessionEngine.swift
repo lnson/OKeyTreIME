@@ -98,6 +98,11 @@ final class IMKSessionEngine {
     /// `selectedRange()` lags behind in-flight key events.
     private var inFlightPassThroughUTF16: [UniChar] = []
 
+    /// Up to 4 NFC UTF-16 code units immediately preceding `inFlightPassThroughUTF16` (from the
+    /// most recent `insertText` or caret seed) so lag detection still matches when all in-flight
+    /// keystrokes are still queued behind an earlier commit.
+    private var anchorTailUTF16: [UniChar] = []
+
     var hasMarkedWord: Bool {
         !markedWordUTF16.isEmpty
     }
@@ -167,7 +172,7 @@ final class IMKSessionEngine {
         } else {
             markedWordUTF16.removeAll()
         }
-        inFlightPassThroughUTF16.removeAll()
+        clearInFlightTracking()
         dualShiftDetector.reset()
         if includeCommand {
             dualCommandDetector.reset()
@@ -217,8 +222,7 @@ final class IMKSessionEngine {
                        caretRange: sel,
                        nfcBackspaceCount: action.backspaceCount
                    ) {
-                    inFlightPassThroughUTF16.removeAll()
-                    client.insertText(action.text, replacementRange: replaceRange)
+                    commitClientInsert(action.text, replacementRange: replaceRange, in: client)
                 }
             }
         }
@@ -245,12 +249,17 @@ final class IMKSessionEngine {
             dualShiftDetector.reset()
         }
 
-        if !flags.intersection(.disruptingModifiers).isEmpty {
+        let units = Array(characters.utf16)
+        // Allow Option-typed punctuation boundaries (e.g. `⌥]` / `⌥[` -> `‘`, `’`, `“`, `”`)
+        // to reach `InputMethodBuffer` and trigger word-end auto-restoration, while still treating
+        // navigation/editing chords like `⌥←`, `⌥⌫`, `⌘C`, and `⌃A` as disrupting modifiers.
+        let effectiveFlags = Self.normalizedInputFlags(flags, units: units)
+
+        if !effectiveFlags.intersection(.disruptingModifiers).isEmpty {
             reset(committingTo: client)
             return false
         }
 
-        let units = Array(characters.utf16)
         guard let firstUnit = units.first else {
             return false
         }
@@ -262,13 +271,13 @@ final class IMKSessionEngine {
 
         let selectedRange = client.selectedRange()
         if Self.isTerminalClient(bundleIdentifier: client.bundleIdentifier, selectedRange: selectedRange) {
-            inFlightPassThroughUTF16.removeAll()
-            return handleTerminalKeyDown(units: units, flags: flags, client: client)
+            clearInFlightTracking()
+            return handleTerminalKeyDown(units: units, flags: effectiveFlags, client: client)
         }
         return handleStandardClientKeyDown(
             units: units,
             selectedRange: selectedRange,
-            flags: flags,
+            flags: effectiveFlags,
             client: client
         )
     }
@@ -379,10 +388,10 @@ final class IMKSessionEngine {
                 caretRange: selectedRange,
                 nfcBackspaceCount: action.backspaceCount
             ) {
-                inFlightPassThroughUTF16.removeAll()
-                client.insertText(restoredWord, replacementRange: replaceRange)
+                commitClientInsert(restoredWord, replacementRange: replaceRange, in: client)
             }
             buffer.reset()
+            clearInFlightTracking()
             return false
         }
 
@@ -391,13 +400,28 @@ final class IMKSessionEngine {
             caretRange: selectedRange,
             nfcBackspaceCount: action.backspaceCount
         ) else {
-            inFlightPassThroughUTF16.removeAll()
+            clearInFlightTracking()
             return false
         }
 
-        inFlightPassThroughUTF16.removeAll()
-        client.insertText(action.text, replacementRange: replaceRange)
+        commitClientInsert(action.text, replacementRange: replaceRange, in: client)
         return true
+    }
+
+    private func clearInFlightTracking() {
+        inFlightPassThroughUTF16.removeAll()
+        anchorTailUTF16.removeAll()
+    }
+
+    private func commitClientInsert(
+        _ text: String,
+        replacementRange: NSRange,
+        in client: IMKTextClientAdapter
+    ) {
+        inFlightPassThroughUTF16.removeAll()
+        let committedUnits = Array(text.precomposedStringWithCanonicalMapping.utf16)
+        anchorTailUTF16 = Array(committedUnits.suffix(4))
+        client.insertText(text, replacementRange: replacementRange)
     }
 
     private func applyActionToMarkedWord(_ action: InputMethodBuffer.Action) {
@@ -420,22 +444,34 @@ final class IMKSessionEngine {
     private func recordPassThroughUnits(_ units: [UniChar]) {
         guard units.count == 1 else {
             inFlightPassThroughUTF16.removeAll()
+            anchorTailUTF16.removeAll()
             return
         }
         let ch = units[0]
         if ch == 0x007F {
             if !inFlightPassThroughUTF16.isEmpty {
                 inFlightPassThroughUTF16.removeLast()
+            } else {
+                anchorTailUTF16.removeAll()
             }
             return
         }
-        if ch >= 0x0020 && !okeytre_is_word_boundary(ch) {
+        // Track all printable pass-through characters (including `'`, `"`, Space, and punctuation)
+        // because they travel over the same async client IPC pipe before `selectedRange()` updates.
+        // Any oldest units evicted past the 16-unit cap have already landed and roll into `anchorTailUTF16`.
+        if ch >= 0x0020 && !Self.isNavigationOrEscapeKey(ch) {
             inFlightPassThroughUTF16.append(ch)
             if inFlightPassThroughUTF16.count > 16 {
-                inFlightPassThroughUTF16.removeFirst(inFlightPassThroughUTF16.count - 16)
+                let overflow = inFlightPassThroughUTF16.count - 16
+                anchorTailUTF16.append(contentsOf: inFlightPassThroughUTF16.prefix(overflow))
+                if anchorTailUTF16.count > 4 {
+                    anchorTailUTF16.removeFirst(anchorTailUTF16.count - 4)
+                }
+                inFlightPassThroughUTF16.removeFirst(overflow)
             }
         } else {
             inFlightPassThroughUTF16.removeAll()
+            anchorTailUTF16.removeAll()
         }
     }
 
@@ -454,6 +490,7 @@ final class IMKSessionEngine {
 
         let normalized = rawSubstring.precomposedStringWithCanonicalMapping
         let utf16Units = Array(normalized.utf16)
+        anchorTailUTF16 = Array(utf16Units.suffix(4))
         var wordStart = utf16Units.count
         while wordStart > 0 && !okeytre_is_word_boundary(utf16Units[wordStart - 1]) {
             wordStart -= 1
@@ -471,11 +508,20 @@ final class IMKSessionEngine {
         guard caretRange.location != NSNotFound else {
             return nil
         }
+        // Pure insertions (`nfcBackspaceCount == 0`) use `notFoundRange` so async IPC clients
+        // insert at the live renderer caret *after* any in-flight pass-through quote or space
+        // rather than jumping back to a stale browser-side `caretRange`.
         if nfcBackspaceCount <= 0 {
-            return caretRange
+            return Self.notFoundRange
         }
 
-        let maxLookback = min(caretRange.location, nfcBackspaceCount * 3 + 8)
+        let maxLookback = min(
+            caretRange.location,
+            max(
+                nfcBackspaceCount * 3 + 8,
+                anchorTailUTF16.count + inFlightPassThroughUTF16.count + 4
+            )
+        )
         let clientBeforeCaret: String? = if maxLookback > 0 {
             client.attributedSubstring(
                 from: NSRange(location: caretRange.location - maxLookback, length: maxLookback)
@@ -486,7 +532,8 @@ final class IMKSessionEngine {
 
         let lagUTF16 = Self.unseenInFlightTailUTF16Count(
             clientPrefix: clientBeforeCaret,
-            inFlightUTF16: inFlightPassThroughUTF16
+            inFlightUTF16: inFlightPassThroughUTF16,
+            anchorTailUTF16: anchorTailUTF16
         )
         let effectiveCaret = caretRange.location + lagUTF16
 
@@ -516,24 +563,101 @@ final class IMKSessionEngine {
     /// at the end of `clientPrefix` (handling async Mojo/IPC keystroke lag in Chromium/Electron).
     nonisolated static func unseenInFlightTailUTF16Count(
         clientPrefix: String?,
-        inFlightUTF16: [UniChar]
+        inFlightUTF16: [UniChar],
+        anchorTailUTF16: [UniChar] = []
     ) -> Int {
         guard let clientPrefix, !inFlightUTF16.isEmpty else {
             return 0
         }
         let prefixUnits = Array(clientPrefix.precomposedStringWithCanonicalMapping.utf16)
-        if prefixUnits.suffix(inFlightUTF16.count).elementsEqual(inFlightUTF16) {
+        let fullExpected = anchorTailUTF16 + inFlightUTF16
+        if suffixMatches(prefixUnits: prefixUnits, expectedPrefix: fullExpected[...]) {
             return 0
         }
         let maxLag = min(4, inFlightUTF16.count)
         for lag in 1...maxLag {
             let reflectedCount = inFlightUTF16.count - lag
-            let reflectedPrefix = inFlightUTF16.prefix(reflectedCount)
-            if prefixUnits.suffix(reflectedCount).elementsEqual(reflectedPrefix) {
+            let expected = anchorTailUTF16 + inFlightUTF16.prefix(reflectedCount)
+            if expected.isEmpty {
+                if prefixUnits.isEmpty {
+                    return lag
+                }
+                continue
+            }
+            if suffixMatches(prefixUnits: prefixUnits, expectedPrefix: expected[...]) {
                 return lag
             }
         }
+        // Fallback if the client mutated text behind `anchorTailUTF16` without resetting IMK.
+        if !anchorTailUTF16.isEmpty {
+            for lag in 1...maxLag {
+                let reflectedCount = inFlightUTF16.count - lag
+                if reflectedCount >= 2,
+                   suffixMatches(prefixUnits: prefixUnits, expectedPrefix: inFlightUTF16.prefix(reflectedCount)) {
+                    return lag
+                }
+            }
+        }
         return 0
+    }
+
+    /// Strips `.maskAlternate` when Option-typing a non-ASCII word-boundary punctuation mark
+    /// (such as `‘`, `’`, `“`, `”`, `–`, `—`, `…`) so it triggers word-end restoration rather
+    /// than resetting the composition buffer.
+    nonisolated static func normalizedInputFlags<C: RandomAccessCollection>(
+        _ flags: CGEventFlags,
+        units: C
+    ) -> CGEventFlags where C.Element == UniChar {
+        guard flags.contains(.maskAlternate),
+              flags.intersection([.maskCommand, .maskControl]).isEmpty,
+              units.count == 1,
+              let ch = units.first,
+              ch >= 0x0080,
+              okeytre_is_word_boundary(ch) else {
+            return flags
+        }
+        return flags.subtracting(.maskAlternate)
+    }
+
+    private nonisolated static func suffixMatches(
+        prefixUnits: [UniChar],
+        expectedPrefix: ArraySlice<UniChar>
+    ) -> Bool {
+        guard prefixUnits.count >= expectedPrefix.count else {
+            return false
+        }
+        let tail = prefixUnits.suffix(expectedPrefix.count)
+        return zip(tail, expectedPrefix).allSatisfy(areEquivalentPassThroughUnits)
+    }
+
+    /// Matches pass-through characters even if macOS transformed the landed text via
+    /// Auto-Capitalization (`t` -> `T`) or Smart Quotes (`'` -> `‘`/`’`, `"` -> `“`/`”`).
+    private nonisolated static func areEquivalentPassThroughUnits(_ a: UniChar, _ b: UniChar) -> Bool {
+        if a == b {
+            return true
+        }
+        if Self.asciiLower(a) == Self.asciiLower(b) {
+            return true
+        }
+        if Self.isSingleQuoteVariant(a) && Self.isSingleQuoteVariant(b) {
+            return true
+        }
+        if Self.isDoubleQuoteVariant(a) && Self.isDoubleQuoteVariant(b) {
+            return true
+        }
+        return false
+    }
+
+    private nonisolated static func asciiLower(_ ch: UniChar) -> UniChar {
+        (ch >= 0x0041 && ch <= 0x005A) ? (ch + 0x0020) : ch
+    }
+
+    private nonisolated static func isSingleQuoteVariant(_ ch: UniChar) -> Bool {
+        ch == 0x0027 || (0x2018...0x201B).contains(ch) || ch == 0x02B9 || ch == 0x02BC
+    }
+
+    private nonisolated static func isDoubleQuoteVariant(_ ch: UniChar) -> Bool {
+        ch == 0x0022 || (0x201C...0x201F).contains(ch) || ch == 0x00AB || ch == 0x00BB || ch == 0x02BA || ch == 0x02EE
     }
 
     @discardableResult

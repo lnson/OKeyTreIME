@@ -257,6 +257,26 @@ TEST(InputMethodBufferTest,
       SimulateTyping(ime, u"your house source water world good tool book "),
       u"your house source water world good tool book ");
 
+  // Single and double quotes (straight, curly, and modifier apostrophes)
+  // trigger restoration on word end while preserving quoted Vietnamese words.
+  ime.Reset();
+  EXPECT_EQ(SimulateTyping(
+                ime,
+                u"'window' \"user\" 'lexi' \"text\" user's \u2018window\u2019 "
+                u"\u201Cuser\u201D lexi\u02BC 'tieengs' \"vieetj\""),
+            u"'window' \"user\" 'lexi' \"text\" user's \u2018window\u2019 "
+            u"\u201Cuser\u201D lexi\u02BC 'tiếng' \"việt\"");
+
+  // Single and double quotes (straight, curly, and modifier apostrophes)
+  // trigger restoration on word end while preserving quoted Vietnamese words.
+  ime.Reset();
+  EXPECT_EQ(SimulateTyping(
+                ime,
+                u"'window' \"user\" 'lexi' \"text\" user's \u2018window\u2019 "
+                u"\u201Cuser\u201D lexi\u02BC 'tieengs' \"vieetj\""),
+            u"'window' \"user\" 'lexi' \"text\" user's \u2018window\u2019 "
+            u"\u201Cuser\u201D lexi\u02BC 'tiếng' \"việt\"");
+
   // 2. Complex and rare valid Vietnamese syllables are never falsely restored.
   ime.Reset();
   EXPECT_EQ(SimulateTyping(

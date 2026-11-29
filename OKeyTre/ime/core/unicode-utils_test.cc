@@ -63,9 +63,18 @@ TEST(UnicodeUtilsTest, WordBoundaries) {
   EXPECT_TRUE(IsWordBoundary('\n'));
   EXPECT_TRUE(IsWordBoundary('.'));
   EXPECT_TRUE(IsWordBoundary(','));
+  EXPECT_TRUE(IsWordBoundary('\''));
+  EXPECT_TRUE(IsWordBoundary('"'));
   EXPECT_TRUE(IsWordBoundary(0x00A0));  // NBSP
+  EXPECT_TRUE(IsWordBoundary(0x02B9));  // ′ (modifier prime)
+  EXPECT_TRUE(IsWordBoundary(0x02BA));  // ″ (modifier double prime)
+  EXPECT_TRUE(IsWordBoundary(0x02BC));  // ʼ (modifier apostrophe)
+  EXPECT_TRUE(IsWordBoundary(0x02EE));  // ˮ (modifier double apostrophe)
   EXPECT_TRUE(IsWordBoundary(0x2014));  // —
+  EXPECT_TRUE(IsWordBoundary(0x2018));  // ‘
+  EXPECT_TRUE(IsWordBoundary(0x2019));  // ’
   EXPECT_TRUE(IsWordBoundary(0x201C));  // “
+  EXPECT_TRUE(IsWordBoundary(0x201D));  // ”
   EXPECT_TRUE(IsWordBoundary(0x3000));  // Ideographic space
   EXPECT_FALSE(IsWordBoundary('a'));
   EXPECT_FALSE(IsWordBoundary(0x0111));  // đ

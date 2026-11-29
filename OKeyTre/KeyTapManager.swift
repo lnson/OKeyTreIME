@@ -558,15 +558,20 @@ final class KeyTapManager: ObservableObject {
             dualShiftDetector.reset()
         }
 
-        // If Command (⌘), Control (⌃), or Option (⌥) is held down (e.g. Cmd+A, Cmd+C, Cmd+V,
-        // Ctrl+A, Option+Left), reset the buffer and pass the event through untouched without
-        // querying AXUIElement or combining with the existing buffer.
-        if !flags.intersection(.disruptingModifiers).isEmpty {
+        // Strip `.maskAlternate` when Option-typing curly quotes or punctuation boundaries
+        // (e.g. `⌥]` / `⌥[` -> `‘`, `’`, `“`, `”`) so they trigger word-end auto-restoration
+        // in `InputMethodBuffer` rather than resetting typing state like `⌥←` or `⌥⌫`.
+        let effectiveFlags = IMKSessionEngine.normalizedInputFlags(flags, units: characters)
+
+        // If Command (⌘), Control (⌃), or non-punctuation Option (⌥) is held down (e.g. Cmd+A,
+        // Cmd+C, Cmd+V, Ctrl+A, Option+Left), reset the buffer and pass the event through untouched
+        // without querying AXUIElement or combining with the existing buffer.
+        if !effectiveFlags.intersection(.disruptingModifiers).isEmpty {
             resetTypingState()
             return nil
         }
 
-        return inputMethodBuffer.handleInput(characters, flags: flags)
+        return inputMethodBuffer.handleInput(characters, flags: effectiveFlags)
     }
 
     private func postAction(_ action: InputMethodBuffer.Action, proxy: CGEventTapProxy) {

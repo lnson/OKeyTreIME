@@ -201,6 +201,23 @@ struct IMKSessionEngineTests {
         #expect(client.text == "một window mới cho user, tiếng việt! ")
         #expect(!engine.hasMarkedWord)
 
+        let quoteClient = MockIMKTextClient(bundleIdentifier: "com.apple.Notes")
+        engine.reset(committingTo: quoteClient)
+        typeString("'user' \"house\" 'lexi' \"boot\" 'tieengs' \"vieetj\"", into: quoteClient, using: engine)
+        #expect(quoteClient.text == "'user' \"house\" 'lexi' \"boot\" 'tiếng' \"việt\"")
+
+        // Option-typed curly quotes (`Option+]` / `Option+[`) also restore non-Vietnamese words.
+        let curlyClient = MockIMKTextClient(bundleIdentifier: "com.apple.Notes")
+        typeString("lexi", into: curlyClient, using: engine)
+        #expect(curlyClient.text == "lẽi")
+        let closeSingleHandled = engine.handleKeyDown(
+            characters: "’",
+            flags: [.maskAlternate, .maskShift],
+            client: curlyClient
+        )
+        #expect(closeSingleHandled)
+        #expect(curlyClient.text == "lexi’")
+
         // Return and Tab pass through (`return false`) so native Send / Submit / Autocomplete
         // handlers in chat apps and IDEs fire without consuming the keystroke.
         let chatClient = MockIMKTextClient(bundleIdentifier: "com.tinyspeck.slackmacgap")
@@ -250,6 +267,26 @@ struct IMKSessionEngineTests {
 
         typeString("tieengs vieetj", into: electronClient, using: engine)
         #expect(electronClient.text == "tiếng việt")
+
+        let quotedElectronClient = MockIMKTextClient(bundleIdentifier: "com.google.Chrome")
+        quotedElectronClient.simulatedPassThroughLagCount = 3
+        engine.reset(committingTo: quotedElectronClient)
+        typeString("'user' \"lexi\" 'house' \"tieengs\"", into: quotedElectronClient, using: engine)
+        #expect(quotedElectronClient.text == "'user' \"lexi\" 'house' \"tiếng\"")
+
+        // Smart quotes (`"` -> `“`) and auto-capitalization (`t` -> `T`) do not cause false lag shifts.
+        #expect(
+            IMKSessionEngine.unseenInFlightTailUTF16Count(
+                clientPrefix: "“ti",
+                inFlightUTF16: Array("\"tie".utf16)
+            ) == 1
+        )
+        #expect(
+            IMKSessionEngine.unseenInFlightTailUTF16Count(
+                clientPrefix: "Tie",
+                inFlightUTF16: Array("tie".utf16)
+            ) == 0
+        )
     }
 
     @Test("IMKSessionEngine supports Dual-Shift raw-word restore and Dual-Command Off/On toggle without Accessibility")

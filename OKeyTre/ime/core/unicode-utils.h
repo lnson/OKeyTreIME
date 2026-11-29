@@ -34,6 +34,10 @@ constexpr bool IsWordBoundary(uint16_t c) noexcept {
       c == 0x00BB || c == 0x00BF) {
     return true;
   }
+  // Spacing Modifier Letters used as apostrophes / primes (′, ″, ʻ, ʼ, ˮ).
+  if ((c >= 0x02B9 && c <= 0x02BC) || c == 0x02EE) {
+    return true;
+  }
   // General Punctuation (dashes, curly quotes, ellipsis, bullets, etc.).
   if ((c >= 0x2010 && c <= 0x2027) || (c >= 0x2030 && c <= 0x205E)) {
     return true;
