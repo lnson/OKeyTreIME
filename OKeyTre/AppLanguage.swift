@@ -51,12 +51,17 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         }
     }
 
+    private final class BundleToken {}
+
     private static let bundles: [String: Bundle] = {
         var map: [String: Bundle] = [:]
+        let candidates = [Bundle.main, Bundle(for: BundleToken.self)]
         for code in ["en", "vi"] {
-            if let path = Bundle.main.path(forResource: code, ofType: "lproj"),
-               let bundle = Bundle(path: path) {
-                map[code] = bundle
+            for candidate in candidates where map[code] == nil {
+                if let path = candidate.path(forResource: code, ofType: "lproj"),
+                   let bundle = Bundle(path: path) {
+                    map[code] = bundle
+                }
             }
         }
         return map

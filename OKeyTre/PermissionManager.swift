@@ -149,6 +149,7 @@ final class PermissionManager: ObservableObject {
 
     func openAccessibilitySettings() {
         showSuccessAlertOnGrant = true
+        KeyTapManager.shared.setTapModeEnabled(true)
         _ = Self.resetStaleAdHocAccessibilityIfNeeded()
         promptAccessibilityRegistrationInFreshInstance {
             guard let url = URL(
@@ -239,16 +240,21 @@ final class PermissionManager: ObservableObject {
 
     private func applyLivePermissionState(_ trusted: Bool) {
         if trusted {
-            let tapStarted = KeyTapManager.shared.start()
-            if tapStarted {
+            let canStartTap: Bool
+            if KeyTapManager.shared.isTapModeEnabled {
+                canStartTap = KeyTapManager.shared.start()
+            } else {
+                canStartTap = true
+            }
+            if canStartTap {
                 Self.recordRegisteredSignatureIfNeeded(userDefaults: .standard)
             }
-            snapshotLock.withLock { $0.isGranted = tapStarted }
+            snapshotLock.withLock { $0.isGranted = canStartTap }
             let wasGranted = isAccessibilityGranted
-            if isAccessibilityGranted != tapStarted {
-                isAccessibilityGranted = tapStarted
+            if isAccessibilityGranted != canStartTap {
+                isAccessibilityGranted = canStartTap
             }
-            if tapStarted && !wasGranted && showSuccessAlertOnGrant {
+            if canStartTap && !wasGranted && showSuccessAlertOnGrant {
                 showSuccessAlertOnGrant = false
                 let lang = AppLanguage.current
                 let alert = NSAlert()

@@ -142,7 +142,7 @@ private struct SidebarFooter: View {
 private struct GeneralSettingsPane: View {
     let appLanguage: AppLanguage
     @ObservedObject private var keyTapManager = KeyTapManager.shared
-    @ObservedObject private var launchAtLoginManager = LaunchAtLoginManager.shared
+    @ObservedObject private var permissionManager = PermissionManager.shared
     @ObservedObject private var updateManager = UpdateManager.shared
 
     var body: some View {
@@ -159,11 +159,24 @@ private struct GeneralSettingsPane: View {
                     )
                 }
 
-                Toggle(isOn: launchAtLoginManager.binding) {
-                    SettingLabel(
-                        title: appLanguage.localized("menu.launch_at_login"),
-                        description: appLanguage.localized("settings.general.launch_at_login.description")
-                    )
+                if permissionManager.isAccessibilityGranted {
+                    Toggle(isOn: keyTapManager.tapModeBinding) {
+                        SettingLabel(
+                            title: appLanguage.localized("settings.general.tap_mode.title"),
+                            description: appLanguage.localized("settings.general.tap_mode.description")
+                        )
+                    }
+                } else {
+                    LabeledContent {
+                        Button(appLanguage.localized("settings.general.tap_mode.grant_button")) {
+                            permissionManager.openAccessibilitySettings()
+                        }
+                    } label: {
+                        SettingLabel(
+                            title: appLanguage.localized("settings.general.tap_mode.title"),
+                            description: appLanguage.localized("settings.general.tap_mode.description")
+                        )
+                    }
                 }
             }
 
@@ -230,7 +243,7 @@ private struct GeneralSettingsPane: View {
         .formStyle(.grouped)
         .navigationTitle(appLanguage.localized("settings.section.general"))
         .onAppear {
-            launchAtLoginManager.refreshStatus()
+            _ = permissionManager.verifyPermissionNow()
         }
     }
 }

@@ -41,17 +41,18 @@ swift_library(
     deps = ["//OKeyTre/ime/core:OKeyTreEngineLib"],
 )
 
-# macOS Menu Bar Application bundle (`OKeyTre.app`)
+# macOS Input Method bundle (`OKeyTre.app`, installed in `/Library/Input Methods`)
 macos_application(
     name = "OKeyTreApp",
     app_icons = glob(
         ["OKeyTre/Assets.xcassets/**"],
         allow_empty = True,
     ),
-    bundle_id = "com.okeytre.OKeyTre",
+    bundle_id = "com.okeytre.inputmethod.OKeyTre",
     bundle_name = "OKeyTre",
     infoplists = ["BazelInfo.plist"],
     minimum_os_version = MINIMUM_OS_VERSION,
+    resources = ["OKeyTre/MenuIcon.tiff"],
     strings = glob(["OKeyTre/*.lproj/*.strings"]),
     target_compatible_with = ["@platforms//os:macos"],
     deps = [":OKeyTreLib"],
@@ -81,7 +82,7 @@ swift_library(
 macos_unit_test(
     name = "OKeyTreTestsSuite",
     minimum_os_version = MINIMUM_OS_VERSION,
+    resources = glob(["OKeyTre/*.lproj/*.strings"]),
     target_compatible_with = ["@platforms//os:macos"],
-    test_host = ":OKeyTreApp",
     deps = [":OKeyTreTestsLib"],
 )

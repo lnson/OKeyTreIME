@@ -3,6 +3,7 @@
 
 import AppKit
 import ApplicationServices
+import Carbon
 import Combine
 import CoreFoundation
 import CoreGraphics
@@ -42,7 +43,7 @@ private nonisolated final class TapPortBox: @unchecked Sendable {
 
     @discardableResult
     func tearDown() -> Bool {
-        let (tap, source) = lock.withLock { state -> (CFMachPort?, CFRunLoopSource?) in
+        let (tap, source) = lock.withLock { state -> (CFMachPort?, CFMachPortSourceAlias?) in
             let current = (state.eventTap, state.runLoopSource)
             state.eventTap = nil
             state.runLoopSource = nil
@@ -62,6 +63,8 @@ private nonisolated final class TapPortBox: @unchecked Sendable {
         return true
     }
 }
+
+private typealias CFMachPortSourceAlias = CFRunLoopSource
 
 struct DualShiftDetector {
     private(set) var isLeftShiftPressed = false
@@ -157,20 +160,31 @@ struct DualCommandDetector {
 final class KeyTapManager: ObservableObject {
     static let shared = KeyTapManager()
 
+    nonisolated static let tapModeDefaultsKey = "tapModeEnabled"
+    nonisolated static let defaultTapModeEnabled = true
+
     private nonisolated static let sharedPortBox = TapPortBox()
 
     @Published private(set) var inputMethodStyle: InputMethodStyle
     @Published private(set) var restoreInvalidWords: Bool
+    @Published private(set) var isTapModeEnabled: Bool
 
     var isVietnameseEnabled: Bool {
         inputMethodStyle.isVietnameseEnabled
     }
 
-    /// True only when ÔKêyTre's Vietnamese mode is enabled AND the system keyboard input source
-    /// is a compatible English layout (suspending ÔKêyTre automatically whenever a system IME or
-    /// non-English keyboard layout is active).
+    /// True when the `CGEventTap` port is installed, Tap Mode is enabled, and macOS Secure Event
+    /// Input is NOT active (meaning `WindowServer` actually delivers keystrokes to our `CGEventTap`
+    /// so `OKeyTreIMKController` should pass events straight through without `setMarkedText`).
+    var isHandlingEventsInTapMode: Bool {
+        isTapModeEnabled
+            && portBox.isInstalled
+            && !IsSecureEventInputEnabled()
+    }
+
+    /// True only when ÔKêyTre is the active macOS Input Source AND its Vietnamese style is not `.off`.
     var isEffectivelyActive: Bool {
-        isVietnameseEnabled && isEnglishInputSource()
+        isVietnameseEnabled && isActiveInputSource()
     }
 
     private var lastActiveStyle: InputMethodStyle
@@ -178,7 +192,7 @@ final class KeyTapManager: ObservableObject {
     private nonisolated var portBox: TapPortBox { Self.sharedPortBox }
     private var mouseMonitor: Any?
     private var inputSourceCancellable: AnyCancellable?
-    private let isEnglishInputSource: () -> Bool
+    private let isActiveInputSource: () -> Bool
     private var dualShiftDetector = DualShiftDetector()
     private var dualCommandDetector = DualCommandDetector()
     private var inputMethodBuffer: InputMethodBuffer
@@ -188,6 +202,36 @@ final class KeyTapManager: ObservableObject {
             get: { self.inputMethodStyle },
             set: { self.setInputMethodStyle($0) }
         )
+    }
+
+    var tapModeBinding: Binding<Bool> {
+        Binding(
+            get: { self.isTapModeEnabled },
+            set: { self.setTapModeEnabled($0) }
+        )
+    }
+
+    static func resolvedTapModeEnabled(from defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: tapModeDefaultsKey) as? Bool ?? defaultTapModeEnabled
+    }
+
+    func setTapModeEnabled(_ enabled: Bool, defaults: UserDefaults = .standard) {
+        if isTapModeEnabled != enabled {
+            isTapModeEnabled = enabled
+        }
+        defaults.set(enabled, forKey: Self.tapModeDefaultsKey)
+        resetTypingState(includeCommand: true)
+
+        guard defaults === UserDefaults.standard, !ProcessInfo.isAutomatedEnvironment else {
+            return
+        }
+        if enabled {
+            if PermissionManager.shared.verifyPermissionNow() {
+                _ = start()
+            }
+        } else {
+            stop()
+        }
     }
 
     func setInputMethodStyle(_ style: InputMethodStyle, defaults: UserDefaults = .standard) {
@@ -201,9 +245,6 @@ final class KeyTapManager: ObservableObject {
             defaults.set(style.rawValue, forKey: InputMethodBuffer.lastActiveStyleDefaultsKey)
         }
         dualShiftDetector.reset()
-        if defaults === UserDefaults.standard {
-            MenuBarStatusView.refreshStatusBarTooltip()
-        }
     }
 
     func toggleVietnameseEnabled(defaults: UserDefaults = .standard) {
@@ -274,17 +315,25 @@ final class KeyTapManager: ObservableObject {
     init(
         defaults: UserDefaults = .standard,
         observeWorkspace: Bool = true,
-        isEnglishInputSource: @escaping () -> Bool = {
-            InputSourceManager.shared.refreshIfCurrentSourceChanged()
-        }
+        isActiveInputSource: (() -> Bool)? = nil
     ) {
         let (selected, lastActive) = Self.resolvedStyles(from: defaults)
         let resolvedRestoreInvalid = InputMethodBuffer.resolvedRestoreInvalidWords(from: defaults)
+        let resolvedTapMode = Self.resolvedTapModeEnabled(from: defaults)
         let storedMaxSize = defaults.integer(forKey: InputMethodBuffer.maxBufferSizeDefaultsKey)
         self.inputMethodStyle = selected
         self.restoreInvalidWords = resolvedRestoreInvalid
+        self.isTapModeEnabled = resolvedTapMode
         self.lastActiveStyle = lastActive
-        self.isEnglishInputSource = isEnglishInputSource
+        if let isActiveInputSource {
+            self.isActiveInputSource = isActiveInputSource
+        } else if observeWorkspace {
+            self.isActiveInputSource = {
+                InputSourceManager.shared.refreshIfOKeyTreSelected()
+            }
+        } else {
+            self.isActiveInputSource = { true }
+        }
         self.inputMethodBuffer = InputMethodBuffer(
             style: selected,
             modernTone: InputMethodBuffer.resolvedModernTone(from: defaults),
@@ -296,14 +345,11 @@ final class KeyTapManager: ObservableObject {
         )
 
         guard observeWorkspace else { return }
-        inputSourceCancellable = InputSourceManager.shared.$isEnglish
+        inputSourceCancellable = InputSourceManager.shared.$isOKeyTreSelected
             .removeDuplicates()
             .dropFirst()
             .sink { [weak self] _ in
-                self?.resetTypingState()
-                DispatchQueue.main.async {
-                    MenuBarStatusView.refreshStatusBarTooltip()
-                }
+                self?.resetTypingState(includeCommand: true)
             }
 
         let workspaceCenter = NSWorkspace.shared.notificationCenter
@@ -314,7 +360,8 @@ final class KeyTapManager: ObservableObject {
         ) { [weak self] notification in
             self?.resetTypingState(includeCommand: true)
             InputSourceManager.shared.updateCurrentSource()
-            guard PermissionManager.shared.verifyPermissionNow() else { return }
+            guard self?.isTapModeEnabled == true,
+                  PermissionManager.shared.verifyPermissionNow() else { return }
             if let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication {
                 CaretTextReader.enableEnhancedUserInterface(for: app.processIdentifier)
             }
@@ -342,6 +389,10 @@ final class KeyTapManager: ObservableObject {
 
     @discardableResult
     func start() -> Bool {
+        guard isTapModeEnabled else {
+            stop()
+            return false
+        }
         if portBox.isInstalled {
             return true
         }
@@ -361,14 +412,12 @@ final class KeyTapManager: ObservableObject {
             },
             userInfo: nil
         ), let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0) else {
-            print("Failed to create Event Tap. Double check Accessibility permissions.")
             return false
         }
 
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
         portBox.install(tap: tap, source: source)
-        print("Event Tap successfully initialized")
 
         if mouseMonitor == nil {
             mouseMonitor = NSEvent.addGlobalMonitorForEvents(
@@ -385,18 +434,15 @@ final class KeyTapManager: ObservableObject {
     }
 
     func stop() {
-        let hadTap = portBox.tearDown()
+        _ = portBox.tearDown()
         if let monitor = mouseMonitor {
             NSEvent.removeMonitor(monitor)
             mouseMonitor = nil
         }
         resetTypingState(includeCommand: true)
-        if hadTap {
-            print("Event Tap turned off")
-        }
     }
 
-    private func resetTypingState(includeCommand: Bool = false) {
+    func resetTypingState(includeCommand: Bool = false) {
         dualShiftDetector.reset()
         if includeCommand {
             dualCommandDetector.reset()
@@ -407,15 +453,13 @@ final class KeyTapManager: ObservableObject {
     private func handleEvent(proxy: CGEventTapProxy, type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         if type == .tapDisabledByUserInput || type == .tapDisabledByTimeout {
             resetTypingState(includeCommand: true)
-            // Verify live authorization via `WindowServer` + cross-process AX IPC rather than
-            // `AXIsProcessTrusted()`'s stale cache before ever re-enabling a disabled tap.
-            if PermissionManager.shared.verifyPermissionNow() {
+            if isTapModeEnabled && PermissionManager.shared.verifyPermissionNow() {
                 portBox.reenableIfPresent()
             }
             return nil
         }
 
-        guard portBox.isInstalled, type == .keyDown || type == .flagsChanged else {
+        guard isTapModeEnabled, portBox.isInstalled, type == .keyDown || type == .flagsChanged else {
             return Unmanaged.passUnretained(event)
         }
 
@@ -455,11 +499,15 @@ final class KeyTapManager: ObservableObject {
     }
 
     func processFlagsChanged(keyCode: CGKeyCode, flags: CGEventFlags) -> InputMethodBuffer.Action? {
+        guard isActiveInputSource() else {
+            resetTypingState(includeCommand: true)
+            return nil
+        }
         if dualCommandDetector.shouldTriggerToggle(keyCode: keyCode, flags: flags) {
             toggleVietnameseEnabled()
             return nil
         }
-        guard isEffectivelyActive else {
+        guard isVietnameseEnabled else {
             resetTypingState()
             return nil
         }

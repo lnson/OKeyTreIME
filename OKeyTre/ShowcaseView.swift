@@ -21,6 +21,7 @@ final class ShowcaseManager: ObservableObject {
 
     nonisolated static let lastSeenShowcaseVersionDefaultsKey = "lastSeenShowcaseVersion"
     nonisolated static let legacyHasSeenShowcaseDefaultsKey = "hasSeenFeatureShowcase"
+    nonisolated static let legacyLaunchAtLoginDefaultsKey = "hasConfiguredLaunchAtLogin"
 
     @Published private(set) var presentationMode: PresentationMode = .firstInstall
 
@@ -53,7 +54,7 @@ final class ShowcaseManager: ObservableObject {
         }
 
         let hasPriorInstallState = store.bool(forKey: Self.legacyHasSeenShowcaseDefaultsKey)
-            || store.object(forKey: LaunchAtLoginManager.hasConfiguredDefaultsKey) != nil
+            || store.object(forKey: Self.legacyLaunchAtLoginDefaultsKey) != nil
             || store.object(forKey: PermissionManager.lastRegisteredCDHashDefaultsKey) != nil
             || store.object(forKey: InputMethodBuffer.inputMethodDefaultsKey) != nil
 
@@ -147,7 +148,6 @@ struct ShowcaseView: View {
     var onDismiss: () -> Void
 
     @ObservedObject private var permissionManager = PermissionManager.shared
-    @ObservedObject private var inputSourceManager = InputSourceManager.shared
     @ObservedObject private var keyTapManager = KeyTapManager.shared
     @AppStorage(AppLanguage.defaultsKey) private var appLanguage: AppLanguage = .system
     @State private var practiceText: String = ""
@@ -238,80 +238,36 @@ struct ShowcaseView: View {
 
     @ViewBuilder
     private var setupStatusBanner: some View {
-        if !permissionManager.isAccessibilityGranted {
-            warningBanner(
-                icon: "exclamationmark.shield.fill",
-                title: appLanguage.localized("showcase.status.accessibility_title"),
-                subtitle: appLanguage.localized("showcase.status.accessibility_desc"),
-                actionTitle: appLanguage.localized("action.open_settings_now")
-            ) {
-                permissionManager.openAccessibilitySettings()
-            }
-        } else if keyTapManager.isVietnameseEnabled && !inputSourceManager.isEnglish {
-            warningBanner(
-                icon: "keyboard.badge.exclamationmark",
-                title: appLanguage.localized("menu.input_source_warning.title", inputSourceManager.currentSourceName),
-                subtitle: appLanguage.localized("menu.input_source_warning.subtitle"),
-                actionTitle: appLanguage.localized("action.switch_to_us")
-            ) {
-                _ = inputSourceManager.switchToEnglishInputSource()
-            }
-        } else {
-            HStack(spacing: 8) {
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
-                Text(appLanguage.localized("showcase.status.ready"))
-                    .font(.subheadline.weight(.medium))
-                Spacer()
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color.green.opacity(0.10))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Color.green.opacity(0.25), lineWidth: 1)
-            )
-        }
-    }
+        HStack(spacing: 10) {
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundStyle(.green)
 
-    private func warningBanner(
-        icon: String,
-        title: String,
-        subtitle: String,
-        actionTitle: String,
-        action: @escaping () -> Void
-    ) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.title3)
-                .foregroundStyle(.orange)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.subheadline.weight(.semibold))
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            Text(
+                permissionManager.isAccessibilityGranted && keyTapManager.isTapModeEnabled
+                    ? appLanguage.localized("showcase.status.ready_tap_mode")
+                    : appLanguage.localized("showcase.status.ready")
+            )
+            .font(.subheadline.weight(.medium))
 
             Spacer(minLength: 8)
 
-            Button(actionTitle, action: action)
-                .buttonStyle(.borderedProminent)
-                .tint(.orange)
+            if !permissionManager.isAccessibilityGranted {
+                Button(appLanguage.localized("menu.enable_tap_mode")) {
+                    permissionManager.openAccessibilitySettings()
+                }
+                .buttonStyle(.bordered)
                 .controlSize(.small)
+            }
         }
-        .padding(12)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
         .background(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .fill(Color.orange.opacity(0.10))
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.green.opacity(0.10))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .strokeBorder(Color.orange.opacity(0.28), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color.green.opacity(0.25), lineWidth: 1)
         )
     }
 
