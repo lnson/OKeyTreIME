@@ -96,6 +96,17 @@ final class OKeyTreIMKController: IMKInputController {
         }
     }
 
+    enum MenuCommand: Equatable {
+        case selectStyle(InputMethodStyle)
+        case toggleRestoreInvalidWords
+        case toggleDeepIntegration
+        case selectLanguage(AppLanguage)
+        case downloadUpdate
+        case skipUpdate
+        case openShowcase
+        case openSettings
+    }
+
     override func menu() -> NSMenu! {
         Self.buildInputMenu(target: self)
     }
@@ -110,6 +121,29 @@ final class OKeyTreIMKController: IMKInputController {
         let menu = NSMenu(title: "ÔKêyTre")
         menu.autoenablesItems = false
 
+        // All interactive items — both top-level and inside the `Language` submenu — intentionally
+        // share `#selector(handleMenuCommand(_:))` and store their `MenuCommand` in `representedObject`:
+        // `InputMethodKit` (`_IMKServerModern`) wraps submenu selectors in a nested `NSArray` inside
+        // `_actionsFromMenu:`, so its shallow `[actions containsObject:]` check in `doCommandBySelector`
+        // only passes for submenu clicks when the selector also appears on a top-level menu item,
+        // after which `_searchSubMenus:forTitle:` resolves the exact clicked `NSMenuItem`.
+        func makeCommandItem(
+            title: String,
+            command: MenuCommand,
+            keyEquivalent: String = "",
+            state: NSControl.StateValue = .off
+        ) -> NSMenuItem {
+            let item = NSMenuItem(
+                title: title,
+                action: #selector(OKeyTreIMKController.handleMenuCommand(_:)),
+                keyEquivalent: keyEquivalent
+            )
+            item.target = target
+            item.state = state
+            item.representedObject = command
+            return item
+        }
+
         if let release = updateManager.visibleAvailableRelease {
             let noticeItem = NSMenuItem(
                 title: language.localized("menu.update_available.title", release.displayVersion),
@@ -119,127 +153,129 @@ final class OKeyTreIMKController: IMKInputController {
             noticeItem.isEnabled = false
             menu.addItem(noticeItem)
 
-            let downloadItem = NSMenuItem(
-                title: language.localized("action.download_update"),
-                action: #selector(OKeyTreIMKController.downloadUpdateFromMenu(_:)),
-                keyEquivalent: ""
+            menu.addItem(
+                makeCommandItem(
+                    title: language.localized("action.download_update"),
+                    command: .downloadUpdate
+                )
             )
-            downloadItem.target = target
-            menu.addItem(downloadItem)
-
-            let skipItem = NSMenuItem(
-                title: language.localized("action.skip_version"),
-                action: #selector(OKeyTreIMKController.skipUpdateFromMenu(_:)),
-                keyEquivalent: ""
+            menu.addItem(
+                makeCommandItem(
+                    title: language.localized("action.skip_version"),
+                    command: .skipUpdate
+                )
             )
-            skipItem.target = target
-            menu.addItem(skipItem)
-
             menu.addItem(.separator())
         }
 
-        let styleSpecs: [(InputMethodStyle, Selector)] = [
-            (.telex, #selector(OKeyTreIMKController.selectTelexMode(_:))),
-            (.vni, #selector(OKeyTreIMKController.selectVNIMode(_:))),
-            (.viqr, #selector(OKeyTreIMKController.selectVIQRMode(_:))),
-            (.off, #selector(OKeyTreIMKController.selectOffMode(_:))),
-        ]
-        for (style, selector) in styleSpecs {
-            let item = NSMenuItem(
-                title: style.displayName(in: language),
-                action: selector,
-                keyEquivalent: ""
+        for style in [InputMethodStyle.telex, .vni, .viqr, .off] {
+            menu.addItem(
+                makeCommandItem(
+                    title: style.displayName(in: language),
+                    command: .selectStyle(style),
+                    state: (keyTapManager.inputMethodStyle == style) ? .on : .off
+                )
             )
-            item.target = target
-            item.state = (keyTapManager.inputMethodStyle == style) ? .on : .off
-            menu.addItem(item)
         }
 
         menu.addItem(.separator())
 
-        let restoreItem = NSMenuItem(
-            title: language.localized("menu.restore_invalid_words"),
-            action: #selector(OKeyTreIMKController.toggleRestoreInvalidWordsFromMenu(_:)),
-            keyEquivalent: ""
+        menu.addItem(
+            makeCommandItem(
+                title: language.localized("menu.restore_invalid_words"),
+                command: .toggleRestoreInvalidWords,
+                state: keyTapManager.restoreInvalidWords ? .on : .off
+            )
         )
-        restoreItem.target = target
-        restoreItem.state = keyTapManager.restoreInvalidWords ? .on : .off
-        menu.addItem(restoreItem)
 
-        let deepIntegrationItem = NSMenuItem(
-            title: language.localized("menu.deep_integration"),
-            action: #selector(OKeyTreIMKController.toggleDeepIntegrationFromMenu(_:)),
+        let isDeepActive = keyTapManager.isTapModeEnabled && permissionManager.isAccessibilityGranted
+        menu.addItem(
+            makeCommandItem(
+                title: language.localized("menu.deep_integration"),
+                command: .toggleDeepIntegration,
+                state: isDeepActive ? .on : .off
+            )
+        )
+
+        let languageTitle = language.localized("menu.language")
+        let languageMenuItem = NSMenuItem(
+            title: languageTitle,
+            action: nil,
             keyEquivalent: ""
         )
-        deepIntegrationItem.target = target
-        let isDeepActive = keyTapManager.isTapModeEnabled && permissionManager.isAccessibilityGranted
-        deepIntegrationItem.state = isDeepActive ? .on : .off
-        menu.addItem(deepIntegrationItem)
+        let languageSubmenu = NSMenu(title: languageTitle)
+        languageSubmenu.autoenablesItems = false
+        for option in AppLanguage.allCases {
+            languageSubmenu.addItem(
+                makeCommandItem(
+                    title: option.displayName(in: language),
+                    command: .selectLanguage(option),
+                    state: (language == option) ? .on : .off
+                )
+            )
+        }
+        languageMenuItem.submenu = languageSubmenu
+        menu.addItem(languageMenuItem)
 
         menu.addItem(.separator())
 
-        let showcaseItem = NSMenuItem(
-            title: language.localized("menu.showcase"),
-            action: #selector(OKeyTreIMKController.openShowcaseFromMenu(_:)),
-            keyEquivalent: ""
+        menu.addItem(
+            makeCommandItem(
+                title: language.localized("menu.showcase"),
+                command: .openShowcase
+            )
         )
-        showcaseItem.target = target
-        menu.addItem(showcaseItem)
 
-        let settingsItem = NSMenuItem(
+        let settingsItem = makeCommandItem(
             title: language.localized("menu.settings"),
-            action: #selector(OKeyTreIMKController.openSettingsFromMenu(_:)),
+            command: .openSettings,
             keyEquivalent: ","
         )
         settingsItem.keyEquivalentModifierMask = [.command]
-        settingsItem.target = target
         menu.addItem(settingsItem)
 
         return menu
     }
 
-    @objc func selectTelexMode(_ sender: Any?) {
-        KeyTapManager.shared.setInputMethodStyle(.telex)
-    }
-
-    @objc func selectVNIMode(_ sender: Any?) {
-        KeyTapManager.shared.setInputMethodStyle(.vni)
-    }
-
-    @objc func selectVIQRMode(_ sender: Any?) {
-        KeyTapManager.shared.setInputMethodStyle(.viqr)
-    }
-
-    @objc func selectOffMode(_ sender: Any?) {
-        KeyTapManager.shared.setInputMethodStyle(.off)
-    }
-
-    @objc func toggleRestoreInvalidWordsFromMenu(_ sender: Any?) {
-        let next = !KeyTapManager.shared.restoreInvalidWords
-        KeyTapManager.shared.setRestoreInvalidWords(next)
-    }
-
-    @objc func toggleDeepIntegrationFromMenu(_ sender: Any?) {
-        let next = !KeyTapManager.shared.isDeepIntegrationActive
-        KeyTapManager.shared.requestDeepIntegration(next)
-    }
-
-    @objc func downloadUpdateFromMenu(_ sender: Any?) {
-        UpdateManager.shared.openReleasePage(UpdateManager.shared.visibleAvailableRelease)
-    }
-
-    @objc func skipUpdateFromMenu(_ sender: Any?) {
-        if let release = UpdateManager.shared.visibleAvailableRelease {
-            UpdateManager.shared.skipRelease(release)
+    @objc func handleMenuCommand(_ sender: Any?) {
+        let menuItem: NSMenuItem? = if let info = sender as? [AnyHashable: Any] {
+            info[kIMKCommandMenuItemName] as? NSMenuItem
+        } else {
+            sender as? NSMenuItem
         }
+        guard let command = menuItem?.representedObject as? MenuCommand else {
+            return
+        }
+        Self.performMenuCommand(command)
     }
 
-    @objc func openShowcaseFromMenu(_ sender: Any?) {
-        ShowcaseManager.shared.showWindow()
-    }
-
-    @objc func openSettingsFromMenu(_ sender: Any?) {
-        SettingsWindowController.shared.showWindow()
+    static func performMenuCommand(
+        _ command: MenuCommand,
+        defaults: UserDefaults = .standard,
+        keyTapManager: KeyTapManager = .shared,
+        updateManager: UpdateManager = .shared
+    ) {
+        switch command {
+        case let .selectStyle(style):
+            keyTapManager.setInputMethodStyle(style, defaults: defaults)
+        case .toggleRestoreInvalidWords:
+            keyTapManager.setRestoreInvalidWords(!keyTapManager.restoreInvalidWords, defaults: defaults)
+        case .toggleDeepIntegration:
+            keyTapManager.requestDeepIntegration(!keyTapManager.isDeepIntegrationActive)
+        case let .selectLanguage(language):
+            AppLanguage.setCurrent(language, defaults: defaults)
+            ShowcaseManager.shared.refreshWindowTitleIfLoaded()
+        case .downloadUpdate:
+            updateManager.openReleasePage(updateManager.visibleAvailableRelease)
+        case .skipUpdate:
+            if let release = updateManager.visibleAvailableRelease {
+                updateManager.skipRelease(release)
+            }
+        case .openShowcase:
+            ShowcaseManager.shared.showWindow()
+        case .openSettings:
+            SettingsWindowController.shared.showWindow()
+        }
     }
 
     private static func wrapClient(_ sender: Any?) -> LiveIMKTextClient? {

@@ -384,15 +384,40 @@ struct IMKSessionEngineTests {
         #expect(titles.contains("Off"))
         #expect(titles.contains("Auto-Restore Non-Vietnamese Words"))
         #expect(titles.contains("Enable Deep Integration"))
+        #expect(titles.contains("Language"))
         #expect(titles.contains("Feature Showcase..."))
         #expect(titles.contains("Settings..."))
 
         let vniItem = try #require(menu.items.first(where: { $0.title == "VNI" }))
         let telexItem = try #require(menu.items.first(where: { $0.title == "Telex" }))
         let deepItem = try #require(menu.items.first(where: { $0.title == "Enable Deep Integration" }))
+        let languageItem = try #require(menu.items.first(where: { $0.title == "Language" }))
+        let languageSubmenu = try #require(languageItem.submenu)
         #expect(vniItem.state == .on)
         #expect(telexItem.state == .off)
         #expect(deepItem.state == .off)
+
+        let languageTitles = languageSubmenu.items.map(\.title)
+        #expect(languageTitles == ["System Default", "Tiếng Việt", "English"])
+        let systemLangItem = try #require(languageSubmenu.items.first(where: { $0.title == "System Default" }))
+        let viLangItem = try #require(languageSubmenu.items.first(where: { $0.title == "Tiếng Việt" }))
+        let enLangItem = try #require(languageSubmenu.items.first(where: { $0.title == "English" }))
+        #expect(systemLangItem.state == .off)
+        #expect(viLangItem.state == .off)
+        #expect(enLangItem.state == .on)
+
+        // Top-level and submenu items MUST share `#selector(handleMenuCommand(_:))` so
+        // `_IMKServerModern`'s shallow `[actions containsObject:]` check passes on submenu clicks.
+        let sharedSelector = #selector(OKeyTreIMKController.handleMenuCommand(_:))
+        #expect(telexItem.action == sharedSelector)
+        #expect(systemLangItem.action == sharedSelector)
+        #expect(viLangItem.action == sharedSelector)
+        #expect(enLangItem.action == sharedSelector)
+
+        let viCommand = try #require(viLangItem.representedObject as? OKeyTreIMKController.MenuCommand)
+        #expect(viCommand == .selectLanguage(.vietnamese))
+        OKeyTreIMKController.performMenuCommand(viCommand, defaults: defaults, keyTapManager: keyTap)
+        #expect(AppLanguage.resolved(from: defaults) == .vietnamese)
 
         let viMenu = OKeyTreIMKController.buildInputMenu(
             target: nil,
@@ -401,5 +426,10 @@ struct IMKSessionEngineTests {
         )
         let viTitles = viMenu.items.filter { !$0.isSeparatorItem }.map(\.title)
         #expect(viTitles.contains("Bật tích hợp sâu"))
+        #expect(viTitles.contains("Ngôn ngữ"))
+        let viLanguageSubmenu = try #require(viMenu.items.first(where: { $0.title == "Ngôn ngữ" })?.submenu)
+        #expect(viLanguageSubmenu.items.map(\.title) == ["Theo hệ thống", "Tiếng Việt", "English"])
+        let viSelectedItem = try #require(viLanguageSubmenu.items.first(where: { $0.title == "Tiếng Việt" }))
+        #expect(viSelectedItem.state == .on)
     }
 }

@@ -81,8 +81,16 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     }
 
     static var current: AppLanguage {
-        UserDefaults.standard.string(forKey: defaultsKey)
+        resolved(from: .standard)
+    }
+
+    static func resolved(from defaults: UserDefaults = .standard) -> AppLanguage {
+        defaults.string(forKey: defaultsKey)
             .flatMap(AppLanguage.init(rawValue:)) ?? .system
+    }
+
+    static func setCurrent(_ language: AppLanguage, defaults: UserDefaults = .standard) {
+        defaults.set(language.rawValue, forKey: defaultsKey)
     }
 }
 

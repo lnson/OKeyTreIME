@@ -107,6 +107,10 @@ final class ShowcaseManager: ObservableObject {
         window?.close()
     }
 
+    func refreshWindowTitleIfLoaded() {
+        window?.title = windowTitle(for: presentationMode, language: AppLanguage.current)
+    }
+
     private func windowTitle(for mode: PresentationMode, language: AppLanguage) -> String {
         switch mode {
         case .firstInstall:
