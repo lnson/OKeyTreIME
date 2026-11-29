@@ -132,7 +132,26 @@ nonisolated struct UpdateRelease: Equatable, Sendable {
     let tagName: String
     let version: AppVersion
     let releasePageURL: URL
+    let pkgDownloadURL: URL?
     let dmgDownloadURL: URL?
+
+    init(
+        tagName: String,
+        version: AppVersion,
+        releasePageURL: URL,
+        pkgDownloadURL: URL? = nil,
+        dmgDownloadURL: URL? = nil
+    ) {
+        self.tagName = tagName
+        self.version = version
+        self.releasePageURL = releasePageURL
+        self.pkgDownloadURL = pkgDownloadURL
+        self.dmgDownloadURL = dmgDownloadURL
+    }
+
+    var installerDownloadURL: URL? {
+        pkgDownloadURL ?? dmgDownloadURL
+    }
 
     var displayVersion: String {
         version.description
@@ -430,6 +449,9 @@ final class UpdateManager: ObservableObject {
         }
 
         let releasePageURL = validatedGitHubURL(payload.htmlURL) ?? releasesWebURL
+        let pkgURL = payload.assets?
+            .first(where: { $0.name.lowercased().hasSuffix(".pkg") })
+            .flatMap { validatedGitHubURL($0.browserDownloadURL) }
         let dmgURL = payload.assets?
             .first(where: { $0.name.lowercased().hasSuffix(".dmg") })
             .flatMap { validatedGitHubURL($0.browserDownloadURL) }
@@ -438,6 +460,7 @@ final class UpdateManager: ObservableObject {
             tagName: payload.tagName,
             version: latestVersion,
             releasePageURL: releasePageURL,
+            pkgDownloadURL: pkgURL,
             dmgDownloadURL: dmgURL
         )
     }
