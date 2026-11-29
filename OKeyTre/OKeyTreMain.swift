@@ -58,65 +58,54 @@ enum LegacySettingsMigrator {
 final class SettingsWindowController {
     static let shared = SettingsWindowController()
 
-    private var window: NSWindow?
-    private var languageObserver: NSObjectProtocol?
+    private weak var window: NSWindow?
 
-    private init() {
-        languageObserver = NotificationCenter.default.addObserver(
-            forName: UserDefaults.didChangeNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.refreshWindowTitle()
-            }
-        }
-    }
+    private init() {}
 
-    deinit {
-        if let languageObserver {
-            NotificationCenter.default.removeObserver(languageObserver)
-        }
+    func attachWindow(_ window: NSWindow) {
+        window.styleMask.insert(.miniaturizable)
+        window.toolbarStyle = .automatic
+        self.window = window
+        DockIconCoordinator.shared.registerSettingsWindow(window)
     }
 
     func showWindow() {
-        let targetWindow = ensureWindow()
-        refreshWindowTitle()
         DockIconCoordinator.shared.showSettingsWindow {
-            if !targetWindow.isVisible {
-                targetWindow.center()
-            }
-            targetWindow.makeKeyAndOrderFront(nil)
+            EnvironmentValues().openSettings()
         }
     }
 
     func closeWindow() {
         window?.close()
     }
+}
 
-    private func refreshWindowTitle() {
-        window?.title = AppLanguage.current.localized("settings.window_title")
+private struct SettingsWindowObserver: NSViewRepresentable {
+    func makeNSView(context: Context) -> SettingsWindowTrackingView {
+        SettingsWindowTrackingView()
     }
 
-    private func ensureWindow() -> NSWindow {
-        if let window {
-            return window
+    func updateNSView(_ nsView: SettingsWindowTrackingView, context: Context) {
+        if let window = nsView.window {
+            SettingsWindowController.shared.attachWindow(window)
         }
+    }
+}
 
-        let rootView = SettingsRootContainerView()
-        let hostingController = NSHostingController(rootView: rootView)
+private final class SettingsWindowTrackingView: NSView {
+    override var intrinsicContentSize: NSSize {
+        NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric)
+    }
 
-        let created = NSWindow(contentViewController: hostingController)
-        created.title = AppLanguage.current.localized("settings.window_title")
-        created.styleMask = [.titled, .closable, .miniaturizable]
-        created.isReleasedWhenClosed = false
-        created.isRestorable = false
-        created.setContentSize(NSSize(width: 680, height: 460))
-        created.center()
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        nil
+    }
 
-        DockIconCoordinator.shared.registerSettingsWindow(created)
-        self.window = created
-        return created
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if let window {
+            SettingsWindowController.shared.attachWindow(window)
+        }
     }
 }
 
@@ -125,6 +114,7 @@ private struct SettingsRootContainerView: View {
 
     var body: some View {
         ContentView()
+            .background(SettingsWindowObserver().frame(width: 0, height: 0))
             .environment(\.locale, appLanguage.locale)
     }
 }
@@ -389,7 +379,6 @@ final class OKeyTreAppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApplication.shared.setActivationPolicy(.accessory)
-        installMainMenu()
 
         guard !ProcessInfo.isAutomatedEnvironment else {
             return
@@ -429,54 +418,26 @@ final class OKeyTreAppDelegate: NSObject, NSApplicationDelegate {
         }
         return true
     }
+}
 
-    @objc private func closeActiveWindows(_ sender: Any?) {
-        SettingsWindowController.shared.closeWindow()
-        ShowcaseManager.shared.closeWindow()
-    }
+private struct OKeyTreSwiftUIApp: App {
+    @NSApplicationDelegateAdaptor(OKeyTreAppDelegate.self) private var appDelegate
 
-    private func installMainMenu() {
-        let mainMenu = NSMenu()
-
-        // Application menu (keeps background IMKServer alive when pressing ⌘W / ⌘Q in Settings)
-        let appMenuItem = NSMenuItem()
-        let appMenu = NSMenu()
-        appMenu.addItem(
-            withTitle: "Hide ÔKêyTre",
-            action: #selector(NSApplication.hide(_:)),
-            keyEquivalent: "h"
-        )
-        let closeWindowItem = NSMenuItem(
-            title: "Close Window",
-            action: #selector(NSWindow.performClose(_:)),
-            keyEquivalent: "w"
-        )
-        appMenu.addItem(closeWindowItem)
-
-        let closeAllItem = NSMenuItem(
-            title: "Close Windows",
-            action: #selector(closeActiveWindows(_:)),
-            keyEquivalent: "q"
-        )
-        closeAllItem.target = self
-        appMenu.addItem(closeAllItem)
-        appMenuItem.submenu = appMenu
-        mainMenu.addItem(appMenuItem)
-
-        // Standard Edit menu so TextFields in Settings and Showcase support ⌘Z/⌘X/⌘C/⌘V/⌘A
-        let editMenuItem = NSMenuItem()
-        let editMenu = NSMenu(title: "Edit")
-        editMenu.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
-        editMenu.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
-        editMenu.addItem(.separator())
-        editMenu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
-        editMenuItem.submenu = editMenu
-        mainMenu.addItem(editMenuItem)
-
-        NSApplication.shared.mainMenu = mainMenu
+    var body: some Scene {
+        Settings {
+            SettingsRootContainerView()
+        }
+        .windowResizability(.contentSize)
+        .commands {
+            // Keep background IMKServer alive when pressing ⌘Q while Settings or Showcase is open.
+            CommandGroup(replacing: .appTermination) {
+                Button("Close Windows") {
+                    SettingsWindowController.shared.closeWindow()
+                    ShowcaseManager.shared.closeWindow()
+                }
+                .keyboardShortcut("q", modifiers: .command)
+            }
+        }
     }
 }
 
@@ -509,11 +470,6 @@ enum OKeyTreMain {
             UpdateManager.autoCheckDefaultsKey: UpdateManager.defaultAutoCheck,
         ])
 
-        let app = NSApplication.shared
-        let delegate = OKeyTreAppDelegate()
-        app.delegate = delegate
-        withExtendedLifetime(delegate) {
-            app.run()
-        }
+        OKeyTreSwiftUIApp.main()
     }
 }
