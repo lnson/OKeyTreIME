@@ -325,7 +325,7 @@ fi
 CONSOLE_USER="$(/usr/bin/stat -f '%Su' /dev/console 2>/dev/null || true)"
 CONSOLE_UID="$(/usr/bin/stat -f '%u' /dev/console 2>/dev/null || true)"
 if [ -n "$CONSOLE_USER" ] && [ "$CONSOLE_USER" != "root" ] && [ "$CONSOLE_USER" != "loginwindow" ] && [ -n "$CONSOLE_UID" ]; then
-  /bin/launchctl asuser "$CONSOLE_UID" /usr/bin/killall TextInputSwitcher CursorUIViewService >/dev/null 2>&1 || true
+  /bin/launchctl asuser "$CONSOLE_UID" /usr/bin/killall TextInputMenuAgent TextInputSwitcher CursorUIViewService >/dev/null 2>&1 || true
   /bin/launchctl asuser "$CONSOLE_UID" /usr/bin/open -n -g -a "$APP_PATH" --args --register-input-source --select-input-source --postinstall-delay >/dev/null 2>&1 || true
 fi
 

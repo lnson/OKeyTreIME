@@ -270,7 +270,11 @@ final class InputSourceManager: ObservableObject {
         postInstalledInputSourcesNotifications()
         _ = RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.15))
 
-        if !syncHIToolboxEnabledEntryIfConsented(primarySource) && !isPresentInAppleEnabledInputSources() {
+        // Always call `TISEnableInputSource` whenever `kTISPropertyInputSourceIsEnabled` is false,
+        // even if `AppleEnabledInputSources` still contains an entry from a previous install:
+        // upgrading an ad-hoc signed bundle changes its CDHash and resets TIS third-party consent,
+        // hiding `[ÔKT]` from the Input Menu until `TISEnableInputSource` re-enables it.
+        if !syncHIToolboxEnabledEntryIfConsented(primarySource) {
             // On macOS 15+/26+, `System Settings` silently drops CoreServicesUIAgent's Input Source
             // consent sheet if `System Settings` is already open (`aevt,rapp` vs `aevt,oapp`).
             closeRunningSystemSettingsForCleanConsentPrompt()
@@ -281,31 +285,42 @@ final class InputSourceManager: ObservableObject {
             _ = syncHIToolboxEnabledEntryIfConsented(primarySource)
         }
 
-        var isEnabled = isPresentInAppleEnabledInputSources()
-        if !isEnabled && waitForUserApprovalTimeout > 0 {
+        func refreshEnabledSource() -> TISInputSource? {
+            guard let refreshed = (TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource])?.first else {
+                return nil
+            }
+            if syncHIToolboxEnabledEntryIfConsented(refreshed), isPresentInAppleEnabledInputSources() {
+                return refreshed
+            }
+            return nil
+        }
+
+        var enabledSource = refreshEnabledSource()
+        if enabledSource == nil && waitForUserApprovalTimeout > 0 {
             let deadline = Date(timeIntervalSinceNow: waitForUserApprovalTimeout)
-            while !isEnabled && Date() < deadline {
+            while enabledSource == nil && Date() < deadline {
                 _ = RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.25))
-                _ = syncHIToolboxEnabledEntryIfConsented(primarySource)
-                isEnabled = isPresentInAppleEnabledInputSources()
+                enabledSource = refreshEnabledSource()
             }
         }
 
-        if isEnabled {
+        if let enabledSource {
             NSPasteboard(name: NSPasteboard.Name("AppleInputSourcesInUIOrderPasteboard")).clearContents()
             CFPreferencesAppSynchronize("com.apple.HIToolbox" as CFString)
             postInputSourceChangedNotifications(didSelect: false)
             _ = RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.15))
 
             if select {
-                selectInputSourceReliably(primarySource)
+                selectInputSourceReliably(enabledSource)
                 CFPreferencesAppSynchronize("com.apple.HIToolbox" as CFString)
                 postInputSourceChangedNotifications(didSelect: true)
             }
             refreshMenuAgents()
+        } else {
+            refreshMenuAgents()
         }
 
-        return isEnabled
+        return enabledSource != nil
     }
 
     static func runInputSourceRegistrationHelperAndExit(
