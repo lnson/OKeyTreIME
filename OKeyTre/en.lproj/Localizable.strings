@@ -2,7 +2,7 @@
 "menu.input_style" = "Input Method";
 "menu.input_style.off" = "Off";
 "menu.restore_invalid_words" = "Auto-Restore Non-Vietnamese Words";
-"menu.deep_integration" = "Deep Integration";
+"menu.deep_integration" = "Enable Deep Integration";
 "menu.update_available.title" = "✨ New Version Available: %@";
 "menu.language" = "Language";
 "menu.showcase" = "Feature Showcase...";

@@ -2,7 +2,7 @@
 "menu.input_style" = "Kiểu gõ";
 "menu.input_style.off" = "Tắt";
 "menu.restore_invalid_words" = "Tự động khôi phục từ không phải tiếng Việt";
-"menu.deep_integration" = "Tích hợp sâu";
+"menu.deep_integration" = "Bật tích hợp sâu";
 "menu.update_available.title" = "✨ Đã có phiên bản mới: %@";
 "menu.language" = "Ngôn ngữ";
 "menu.showcase" = "Giới thiệu tính năng...";

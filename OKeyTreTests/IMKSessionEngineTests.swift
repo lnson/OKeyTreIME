@@ -383,13 +383,13 @@ struct IMKSessionEngineTests {
         #expect(titles.contains("VIQR"))
         #expect(titles.contains("Off"))
         #expect(titles.contains("Auto-Restore Non-Vietnamese Words"))
-        #expect(titles.contains("Deep Integration"))
+        #expect(titles.contains("Enable Deep Integration"))
         #expect(titles.contains("Feature Showcase..."))
         #expect(titles.contains("Settings..."))
 
         let vniItem = try #require(menu.items.first(where: { $0.title == "VNI" }))
         let telexItem = try #require(menu.items.first(where: { $0.title == "Telex" }))
-        let deepItem = try #require(menu.items.first(where: { $0.title == "Deep Integration" }))
+        let deepItem = try #require(menu.items.first(where: { $0.title == "Enable Deep Integration" }))
         #expect(vniItem.state == .on)
         #expect(telexItem.state == .off)
         #expect(deepItem.state == .off)
@@ -400,6 +400,6 @@ struct IMKSessionEngineTests {
             keyTapManager: keyTap
         )
         let viTitles = viMenu.items.filter { !$0.isSeparatorItem }.map(\.title)
-        #expect(viTitles.contains("Tích hợp sâu"))
+        #expect(viTitles.contains("Bật tích hợp sâu"))
     }
 }
