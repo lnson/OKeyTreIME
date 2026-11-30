@@ -270,7 +270,7 @@ final class InputSourceManager: ObservableObject {
         guard existing.isEmpty else {
             return
         }
-        clearInputSourcePasteboardCaches(includeModificationDate: false)
+        clearInputSourcePasteboardCaches()
         invalidateLocalHIToolboxInputSourceState()
         _ = TISRegisterInputSource(systemInstalledURL as CFURL)
         invalidateLocalHIToolboxInputSourceState()
@@ -380,11 +380,7 @@ final class InputSourceManager: ObservableObject {
         // `TextInputMenuAgent` so its Mach connection port is ready immediately.
         ensureServerProcessRunning(bundleURL: resolvedBundleURL)
 
-        // Only clear enabled/UI-order pasteboards here; never clear
-        // `AppleIntlFileCacheModificationDatePasteboard` after `TISRegisterInputSource`, or
-        // sandboxed processes receiving the notifications below will rebuild `IntlDataCache`
-        // without `/Library/Input Methods/OKeyTre.app`.
-        clearInputSourcePasteboardCaches(includeModificationDate: false)
+        clearInputSourcePasteboardCaches()
         invalidateLocalHIToolboxInputSourceState()
         CFPreferencesAppSynchronize("com.apple.HIToolbox" as CFString)
         CFPreferencesAppSynchronize("com.apple.inputsources" as CFString)
@@ -569,13 +565,13 @@ final class InputSourceManager: ObservableObject {
         }
     }
 
-    /// HIToolbox pasteboard caches that mirror installed mtimes, enabled input source descriptors,
-    /// and selectable UI order across processes. Never include `AppleKeyboardInputMethodsPasteboard`
-    /// (which tracks active IMK sessions) and never delete `$DARWIN_USER_CACHE_DIR/com.apple.IntlDataCache*`
-    /// — unlinking those files causes sandboxed user daemons (which cannot read `/Library/Input Methods`)
-    /// to recreate the cache without third-party input methods, hiding `ÔKT` until logout.
+    /// HIToolbox pasteboard caches that mirror enabled input source descriptors and selectable UI
+    /// order across processes.
+    /// Never include `AppleKeyboardInputMethodsPasteboard` (tracks active IMK sessions), never
+    /// include `AppleIntlFileCacheModificationDatePasteboard` (clearing it causes sandboxed
+    /// processes — which cannot read `/Library/Input Methods` — to rebuild `IntlDataCache`
+    /// without third-party input methods), and never delete `$DARWIN_USER_CACHE_DIR/com.apple.IntlDataCache*`.
     nonisolated static let inputSourceCachePasteboardNames: [String] = [
-        "AppleIntlFileCacheModificationDatePasteboard",
         "AppleEnabledInputSourcesPasteboard",
         "AppleInputSourcesInUIOrderPasteboard",
     ]
@@ -609,13 +605,8 @@ final class InputSourceManager: ObservableObject {
         return names
     }
 
-    private nonisolated static func clearInputSourcePasteboardCaches(
-        includeModificationDate: Bool = true
-    ) {
+    private nonisolated static func clearInputSourcePasteboardCaches() {
         for name in inputSourceCachePasteboardNames {
-            if !includeModificationDate && name == "AppleIntlFileCacheModificationDatePasteboard" {
-                continue
-            }
             NSPasteboard(name: NSPasteboard.Name(name)).clearContents()
         }
     }

@@ -902,7 +902,7 @@ struct AppDefaultsTests {
 
     @Test("InputSourceManager invalidates HIToolbox installed & enabled caches before AppKit enabled notification")
     func inputSourceNotificationOrderAndPasteboardCaches() throws {
-        #expect(InputSourceManager.inputSourceCachePasteboardNames.contains("AppleIntlFileCacheModificationDatePasteboard"))
+        #expect(!InputSourceManager.inputSourceCachePasteboardNames.contains("AppleIntlFileCacheModificationDatePasteboard"))
         #expect(InputSourceManager.inputSourceCachePasteboardNames.contains("AppleEnabledInputSourcesPasteboard"))
         #expect(InputSourceManager.inputSourceCachePasteboardNames.contains("AppleInputSourcesInUIOrderPasteboard"))
         #expect(!InputSourceManager.inputSourceCachePasteboardNames.contains("AppleKeyboardInputMethodsPasteboard"))
