@@ -354,6 +354,16 @@ final class InputSourceManager: ObservableObject {
             // consent sheet if `System Settings` is already open (`aevt,rapp` vs `aevt,oapp`).
             closeRunningSystemSettingsForCleanConsentPrompt()
 
+            // Re-verify `IntlDataCache` still contains our bundle right before requesting consent
+            // (in case a sandboxed process rebuilt it during the directory-mtime notification).
+            invalidateLocalHIToolboxInputSourceState()
+            matchedSources = (TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource]) ?? []
+            if matchedSources.isEmpty {
+                _ = TISRegisterInputSource(resolvedBundleURL as CFURL)
+                invalidateLocalHIToolboxInputSourceState()
+                matchedSources = (TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource]) ?? []
+            }
+
             for source in matchedSources {
                 _ = TISEnableInputSource(source)
             }
@@ -368,6 +378,11 @@ final class InputSourceManager: ObservableObject {
             while enabledSource == nil && Date() < deadline {
                 pumpEventLoop(for: 0.25)
                 invalidateLocalHIToolboxInputSourceState()
+                let installed = (TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource]) ?? []
+                if installed.isEmpty {
+                    _ = TISRegisterInputSource(resolvedBundleURL as CFURL)
+                    invalidateLocalHIToolboxInputSourceState()
+                }
                 enabledSource = findEnabledInputSource(filter: filter)
             }
         }
@@ -563,6 +578,9 @@ final class InputSourceManager: ObservableObject {
             if !stillOpen { break }
             pumpEventLoop(for: 0.05)
         }
+        // Wait for `launchservicesd` / `CoreServicesUIAgent` to evict the terminated System Settings
+        // ASN; otherwise `TISEnableInputSource` immediately fails with `procNotFound (-600)`.
+        pumpEventLoop(for: 0.50)
     }
 
     /// HIToolbox pasteboard caches that mirror enabled input source descriptors and selectable UI
