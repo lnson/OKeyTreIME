@@ -33,9 +33,11 @@ function Get-CurrentWindowsVersion {
     return "0.3.3"
 }
 
-$ResolvedVersion = if ($Version) { $Version } else { Get-CurrentWindowsVersion }
-$Tag = "v$ResolvedVersion"
-$ZipPath = Join-Path $RepoRoot "build\OKeyTre-$Tag-windows-x64.zip"
+$RawVersion = if ($Version) { $Version } else { Get-CurrentWindowsVersion }
+$ResolvedVersion = $RawVersion -replace '^(?i:windows-)?[vV]?', ''
+$AssetTag = "v$ResolvedVersion"
+$ReleaseTag = "windows-v$ResolvedVersion"
+$ZipPath = Join-Path $RepoRoot "build\OKeyTre-$AssetTag-windows-x64.zip"
 $StagedExe = Join-Path $RepoRoot "build\windows-release\OKeyTre.exe"
 $BazelExe = Join-Path $RepoRoot "bazel-bin\windows\OKeyTre.exe"
 
@@ -62,7 +64,8 @@ $ExeItem = Get-Item $ExePath
 $FileVer = $ExeItem.VersionInfo.ProductVersion
 if ($FileVer) {
     $ResolvedVersion = $FileVer.Trim()
-    $Tag = "v$ResolvedVersion"
+    $AssetTag = "v$ResolvedVersion"
+    $ReleaseTag = "windows-v$ResolvedVersion"
 }
 $ExeSha256 = (Get-FileHash -Algorithm SHA256 $ExeItem.FullName).Hash.ToLowerInvariant()
 $ExeSizeKB = [math]::Round($ExeItem.Length / 1KB, 1)
@@ -73,7 +76,7 @@ if (Test-Path $ZipPath) {
     $ZipLine = "Release archive SHA-256 ($(Split-Path -Leaf $ZipPath)): $ZipSha256`r`n"
 }
 
-$ReleaseUrl = "https://github.com/$GitHubRepo/releases/tag/$Tag"
+$ReleaseUrl = "https://github.com/$GitHubRepo/releases/tag/$ReleaseTag"
 $RepoUrl = "https://github.com/$GitHubRepo"
 
 $SubmissionText = @"
@@ -93,7 +96,7 @@ Please review OKeyTre.exe v$ResolvedVersion as a legitimate open-source Vietname
 
 $BuildDir = Join-Path $RepoRoot "build"
 if (-not (Test-Path $BuildDir)) { New-Item -ItemType Directory -Force -Path $BuildDir | Out-Null }
-$NotePath = Join-Path $BuildDir "microsoft-submission-$Tag.txt"
+$NotePath = Join-Path $BuildDir "microsoft-submission-$ReleaseTag.txt"
 Set-Content -Path $NotePath -Value $SubmissionText -Encoding UTF8
 
 try {
@@ -108,7 +111,7 @@ Write-Host "================================================================="
 Write-Host " Microsoft Security Intelligence (SmartScreen) Submission Ready"
 Write-Host "================================================================="
 Write-Host "  Binary  : $($ExeItem.FullName) ($ExeSizeKB KB)"
-Write-Host "  Version : $ResolvedVersion ($Tag)"
+Write-Host "  Version : $ResolvedVersion ($ReleaseTag)"
 Write-Host "  SHA-256 : $ExeSha256"
 Write-Host "  Notes   : $NotePath"
 if ($ClipboardCopied) {

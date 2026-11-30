@@ -17,12 +17,14 @@ namespace okeytre::win {
 namespace {
 
 constexpr wchar_t kGitHubApiHost[] = L"api.github.com";
-constexpr wchar_t kGitHubLatestReleasePath[] =
-    L"/repos/lnson/OKeyTreIME/releases/latest";
+constexpr wchar_t kGitHubReleasesPath[] =
+    L"/repos/lnson/OKeyTreIME/releases?per_page=20";
+constexpr wchar_t kReleasesWebUrl[] =
+    L"https://github.com/lnson/OKeyTreIME/releases";
 
 class WinHttpHandle {
  public:
-  explicit WinHttpHandle(HINTERNET h = nullptr) : handle_(h) {}
+  explicit WinHttpHandle(HINTERNET h) : handle_(h) {}
   ~WinHttpHandle() {
     if (handle_ != nullptr) {
       WinHttpCloseHandle(handle_);
@@ -31,16 +33,15 @@ class WinHttpHandle {
   WinHttpHandle(const WinHttpHandle&) = delete;
   WinHttpHandle& operator=(const WinHttpHandle&) = delete;
   HINTERNET Get() const noexcept { return handle_; }
-  explicit operator bool() const noexcept { return handle_ != nullptr; }
 
  private:
-  HINTERNET handle_ = nullptr;
+  HINTERNET handle_;
 };
 
 struct HttpResponse {
-  bool ok = false;
-  DWORD status_code = 0;
   std::string body;
+  DWORD status_code = 0;
+  bool ok = false;
 };
 
 HttpResponse FetchLatestReleaseJson(const std::wstring& user_agent) {
@@ -49,7 +50,7 @@ HttpResponse FetchLatestReleaseJson(const std::wstring& user_agent) {
   WinHttpHandle session(
       WinHttpOpen(user_agent.c_str(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                   WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));
-  if (!session) {
+  if (session.Get() == nullptr) {
     return resp;
   }
 
@@ -57,18 +58,18 @@ HttpResponse FetchLatestReleaseJson(const std::wstring& user_agent) {
 
   WinHttpHandle connect(WinHttpConnect(session.Get(), kGitHubApiHost,
                                        INTERNET_DEFAULT_HTTPS_PORT, 0));
-  if (!connect) {
+  if (connect.Get() == nullptr) {
     return resp;
   }
 
   WinHttpHandle request(WinHttpOpenRequest(
-      connect.Get(), L"GET", kGitHubLatestReleasePath, nullptr,
-      WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE));
-  if (!request) {
+      connect.Get(), L"GET", kGitHubReleasesPath, nullptr, WINHTTP_NO_REFERER,
+      WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE));
+  if (request.Get() == nullptr) {
     return resp;
   }
 
-  const wchar_t kHeaders[] =
+  static constexpr wchar_t kHeaders[] =
       L"Accept: application/vnd.github+json\r\n"
       L"X-GitHub-Api-Version: 2022-11-28\r\n";
 
@@ -116,6 +117,10 @@ HttpResponse FetchLatestReleaseJson(const std::wstring& user_agent) {
   }
 
   return resp;
+}
+
+void OpenUrl(const wchar_t* url) {
+  ShellExecuteW(nullptr, L"open", url, nullptr, nullptr, SW_SHOWNORMAL);
 }
 
 }  // namespace
@@ -245,20 +250,12 @@ void UpdateManager::SkipRelease(const UpdateRelease& release) {
 
 void UpdateManager::OpenReleasePage(
     const std::optional<UpdateRelease>& release) {
-  std::string url = std::string(kReleasesWebUrl);
-  const auto& target = release.has_value() ? release : available_release_;
-  if (target.has_value() && IsValidatedGitHubUrl(target->release_page_url)) {
-    url = target->release_page_url;
-  }
-  const std::wstring wurl = Utf8ToWide(url);
-  ShellExecuteW(nullptr, L"open", wurl.c_str(), nullptr, nullptr,
-                SW_SHOWNORMAL);
+  const std::optional<UpdateRelease>& target =
+      release.has_value() ? release : available_release_;
+  OpenUrl(target.has_value() ? Utf8ToWide(target->release_page_url).c_str()
+                             : kReleasesWebUrl);
 }
 
-void UpdateManager::OpenReleasesWebPage() {
-  const std::wstring wurl = Utf8ToWide(kReleasesWebUrl);
-  ShellExecuteW(nullptr, L"open", wurl.c_str(), nullptr, nullptr,
-                SW_SHOWNORMAL);
-}
+void UpdateManager::OpenReleasesWebPage() { OpenUrl(kReleasesWebUrl); }
 
 }  // namespace okeytre::win

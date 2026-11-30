@@ -86,7 +86,7 @@
         "inLanguage": ["vi", "en"],
         "isAccessibleForFree": true,
         "license": "https://www.gnu.org/licenses/gpl-3.0.html",
-        "downloadUrl": "https://github.com/lnson/OKeyTreIME/releases/latest",
+        "downloadUrl": "https://github.com/lnson/OKeyTreIME/releases",
         "releaseNotes": "https://github.com/lnson/OKeyTreIME/releases",
         "codeRepository": "https://github.com/lnson/OKeyTreIME",
         "author": {
@@ -840,28 +840,28 @@
         <a
           id="dl-macos"
           class="btn-primary"
-          href="https://github.com/lnson/OKeyTreIME/releases/latest"
+          href="https://github.com/lnson/OKeyTreIME/releases"
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
             <polyline points="7 10 12 15 17 10"/>
             <line x1="12" y1="15" x2="12" y2="3"/>
           </svg>
-          <span lang="vi">Tải cho macOS (.pkg)</span>
-          <span lang="en">Download for macOS (.pkg)</span>
+          <span lang="vi" data-dl-label="macos-vi">Tải cho macOS (.pkg)</span>
+          <span lang="en" data-dl-label="macos-en">Download for macOS (.pkg)</span>
         </a>
         <a
           id="dl-windows"
           class="btn-secondary"
-          href="https://github.com/lnson/OKeyTreIME/releases/latest"
+          href="https://github.com/lnson/OKeyTreIME/releases"
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
             <polyline points="7 10 12 15 17 10"/>
             <line x1="12" y1="15" x2="12" y2="3"/>
           </svg>
-          <span lang="vi">Tải cho Windows (.zip)</span>
-          <span lang="en">Download for Windows (.zip)</span>
+          <span lang="vi" data-dl-label="windows-vi">Tải cho Windows (.zip)</span>
+          <span lang="en" data-dl-label="windows-en">Download for Windows (.zip)</span>
         </a>
         <a
           class="btn-secondary"
@@ -1056,10 +1056,10 @@
               <h3 lang="vi">Tải về và chạy bộ cài đặt .pkg</h3>
               <h3 lang="en">Download and run the .pkg installer</h3>
               <p lang="vi">
-                Tải tệp <code>OKeyTre-v*.pkg</code> mới nhất từ trang <a href="https://github.com/lnson/OKeyTreIME/releases/latest">GitHub Releases</a> và mở lên để cài đặt <strong>ÔKêyTre</strong> vào bộ gõ hệ thống macOS (<code>/Library/Input Methods</code>).
+                Tải tệp <code>OKeyTre-v*.pkg</code> mới nhất từ trang <a data-release-link="macos" href="https://github.com/lnson/OKeyTreIME/releases">GitHub Releases</a> và mở lên để cài đặt <strong>ÔKêyTre</strong> vào bộ gõ hệ thống macOS (<code>/Library/Input Methods</code>).
               </p>
               <p lang="en">
-                Download the latest <code>OKeyTre-v*.pkg</code> from <a href="https://github.com/lnson/OKeyTreIME/releases/latest">GitHub Releases</a> and run the installer to install <strong>ÔKêyTre</strong> into <code>/Library/Input Methods</code>.
+                Download the latest <code>OKeyTre-v*.pkg</code> from <a data-release-link="macos" href="https://github.com/lnson/OKeyTreIME/releases">GitHub Releases</a> and run the installer to install <strong>ÔKêyTre</strong> into <code>/Library/Input Methods</code>.
               </p>
             </div>
           </li>
@@ -1086,10 +1086,10 @@
               <h3 lang="vi">Tải về và giải nén tệp .zip</h3>
               <h3 lang="en">Download and extract the .zip archive</h3>
               <p lang="vi">
-                Tải tệp <code>OKeyTre-v*-windows-x64.zip</code> mới nhất từ <a href="https://github.com/lnson/OKeyTreIME/releases/latest">GitHub Releases</a> và giải nén <strong>OKeyTre.exe</strong> vào thư mục bất kỳ.
+                Tải tệp <code>OKeyTre-v*-windows-x64.zip</code> mới nhất từ <a data-release-link="windows" href="https://github.com/lnson/OKeyTreIME/releases">GitHub Releases</a> và giải nén <strong>OKeyTre.exe</strong> vào thư mục bất kỳ.
               </p>
               <p lang="en">
-                Download the latest <code>OKeyTre-v*-windows-x64.zip</code> from <a href="https://github.com/lnson/OKeyTreIME/releases/latest">GitHub Releases</a> and extract <strong>OKeyTre.exe</strong> anywhere.
+                Download the latest <code>OKeyTre-v*-windows-x64.zip</code> from <a data-release-link="windows" href="https://github.com/lnson/OKeyTreIME/releases">GitHub Releases</a> and extract <strong>OKeyTre.exe</strong> anywhere.
               </p>
             </div>
           </li>
@@ -1347,6 +1347,129 @@
           setPlatform(btn.getAttribute("data-set-platform"));
         });
       });
+
+      function safeGitHubUrl(raw) {
+        if (typeof raw !== "string") return null;
+        try {
+          const u = new URL(raw);
+          const host = u.hostname.toLowerCase();
+          if (
+            u.protocol === "https:" &&
+            (host === "github.com" ||
+              host.endsWith(".github.com") ||
+              host.endsWith(".githubusercontent.com"))
+          ) {
+            return u.href;
+          }
+        } catch (_) {}
+        return null;
+      }
+
+      function parseSemVerCore(rawVersion) {
+        if (!rawVersion) return null;
+        const clean = rawVersion.trim().replace(/^[vV]/, "").split("+")[0];
+        if (!clean || clean.includes("-")) return null;
+        const parts = clean.split(".");
+        const nums = [];
+        for (const p of parts) {
+          if (!/^\d+$/.test(p)) return null;
+          nums.push(Number(p));
+        }
+        return { nums, label: "v" + nums.join(".") };
+      }
+
+      function compareSemVer(a, b) {
+        const len = Math.max(a.nums.length, b.nums.length);
+        for (let i = 0; i < len; i++) {
+          const av = i < a.nums.length ? a.nums[i] : 0;
+          const bv = i < b.nums.length ? b.nums[i] : 0;
+          if (av !== bv) return av - bv;
+        }
+        return 0;
+      }
+
+      if (!isCrawler && typeof fetch === "function") {
+        fetch("https://api.github.com/repos/lnson/OKeyTreIME/releases?per_page=20", {
+          headers: { Accept: "application/vnd.github+json" },
+        })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((releases) => {
+            if (!Array.isArray(releases)) return;
+            let bestMac = null;
+            let bestWin = null;
+
+            for (const rel of releases) {
+              if (!rel || rel.draft || rel.prerelease || typeof rel.tag_name !== "string") continue;
+              const tag = rel.tag_name.trim();
+              const lowerTag = tag.toLowerCase();
+              const pageUrl = safeGitHubUrl(rel.html_url);
+              const assets = Array.isArray(rel.assets) ? rel.assets : [];
+
+              if (!lowerTag.startsWith("windows-")) {
+                const verStr = lowerTag.startsWith("macos-") ? tag.slice(6) : tag;
+                const ver = parseSemVerCore(verStr);
+                if (ver) {
+                  const pkgAsset =
+                    assets.find((a) => a && typeof a.name === "string" && /\.pkg$/i.test(a.name)) ||
+                    assets.find((a) => a && typeof a.name === "string" && /\.dmg$/i.test(a.name));
+                  const downloadUrl = pkgAsset ? safeGitHubUrl(pkgAsset.browser_download_url) : null;
+                  if (lowerTag.startsWith("macos-") || downloadUrl) {
+                    if (!bestMac || compareSemVer(ver, bestMac.ver) > 0) {
+                      bestMac = { ver, downloadUrl: downloadUrl || pageUrl, pageUrl };
+                    }
+                  }
+                }
+              }
+
+              if (!lowerTag.startsWith("macos-")) {
+                const verStr = lowerTag.startsWith("windows-") ? tag.slice(8) : tag;
+                const ver = parseSemVerCore(verStr);
+                if (ver) {
+                  const winAsset = assets.find(
+                    (a) =>
+                      a &&
+                      typeof a.name === "string" &&
+                      /\.(zip|exe|msi)$/i.test(a.name) &&
+                      /(windows|win64|x64)/i.test(a.name)
+                  );
+                  const downloadUrl = winAsset ? safeGitHubUrl(winAsset.browser_download_url) : null;
+                  if (lowerTag.startsWith("windows-") || downloadUrl) {
+                    if (!bestWin || compareSemVer(ver, bestWin.ver) > 0) {
+                      bestWin = { ver, downloadUrl: downloadUrl || pageUrl, pageUrl };
+                    }
+                  }
+                }
+              }
+            }
+
+            if (bestMac) {
+              if (dlMac && bestMac.downloadUrl) dlMac.href = bestMac.downloadUrl;
+              const viSpan = document.querySelector('[data-dl-label="macos-vi"]');
+              const enSpan = document.querySelector('[data-dl-label="macos-en"]');
+              if (viSpan) viSpan.textContent = "Tải cho macOS (.pkg · " + bestMac.ver.label + ")";
+              if (enSpan) enSpan.textContent = "Download for macOS (.pkg · " + bestMac.ver.label + ")";
+              if (bestMac.pageUrl) {
+                document.querySelectorAll('[data-release-link="macos"]').forEach((el) => {
+                  el.href = bestMac.pageUrl;
+                });
+              }
+            }
+
+            if (bestWin) {
+              if (dlWin && bestWin.downloadUrl) dlWin.href = bestWin.downloadUrl;
+              const viSpan = document.querySelector('[data-dl-label="windows-vi"]');
+              const enSpan = document.querySelector('[data-dl-label="windows-en"]');
+              if (viSpan) viSpan.textContent = "Tải cho Windows (.zip · " + bestWin.ver.label + ")";
+              if (enSpan) enSpan.textContent = "Download for Windows (.zip · " + bestWin.ver.label + ")";
+              if (bestWin.pageUrl) {
+                document.querySelectorAll('[data-release-link="windows"]').forEach((el) => {
+                  el.href = bestWin.pageUrl;
+                });
+              }
+            }
+          })
+          .catch(() => {});
+      }
     })();
   </script>
 </body>

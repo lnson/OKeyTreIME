@@ -109,6 +109,81 @@ struct UpdateManagerTests {
         #expect(sanitized.dmgDownloadURL == nil)
     }
 
+    @Test("parseLatestRelease selects highest macos-v* release from array feed and ignores windows-v* releases")
+    func parsePlatformTaggedReleaseFeed() throws {
+        #expect(UpdateManager.parseMacOSReleaseTag("windows-v0.5.0") == nil)
+        let macTag = try #require(UpdateManager.parseMacOSReleaseTag("macos-v0.4.2"))
+        #expect(macTag.isExplicitMacOSTag)
+        #expect(macTag.version.description == "0.4.2")
+
+        let feedJSON = """
+        [
+          {
+            "tag_name": "windows-v0.9.0",
+            "html_url": "https://github.com/lnson/OKeyTreIME/releases/tag/windows-v0.9.0",
+            "draft": false,
+            "prerelease": false,
+            "assets": [
+              {
+                "name": "OKeyTre-v0.9.0-windows-x64.zip",
+                "browser_download_url": "https://github.com/lnson/OKeyTreIME/releases/download/windows-v0.9.0/OKeyTre-v0.9.0-windows-x64.zip"
+              }
+            ]
+          },
+          {
+            "tag_name": "v0.8.0",
+            "html_url": "https://github.com/lnson/OKeyTreIME/releases/tag/v0.8.0",
+            "draft": false,
+            "prerelease": false,
+            "assets": [
+              {
+                "name": "OKeyTre-v0.8.0-windows-x64.zip",
+                "browser_download_url": "https://github.com/lnson/OKeyTreIME/releases/download/v0.8.0/OKeyTre-v0.8.0-windows-x64.zip"
+              }
+            ]
+          },
+          {
+            "tag_name": "macos-v0.4.1",
+            "html_url": "https://github.com/lnson/OKeyTreIME/releases/tag/macos-v0.4.1",
+            "draft": false,
+            "prerelease": false,
+            "assets": [
+              {
+                "name": "OKeyTre-v0.4.1.pkg",
+                "browser_download_url": "https://github.com/lnson/OKeyTreIME/releases/download/macos-v0.4.1/OKeyTre-v0.4.1.pkg"
+              }
+            ]
+          },
+          {
+            "tag_name": "macos-v0.4.2",
+            "html_url": "https://github.com/lnson/OKeyTreIME/releases/tag/macos-v0.4.2",
+            "draft": false,
+            "prerelease": false,
+            "assets": [
+              {
+                "name": "OKeyTre-v0.4.2.pkg",
+                "browser_download_url": "https://github.com/lnson/OKeyTreIME/releases/download/macos-v0.4.2/OKeyTre-v0.4.2.pkg"
+              }
+            ]
+          }
+        ]
+        """
+        let current = try #require(AppVersion("0.4.0"))
+        let release = try #require(
+            try UpdateManager.parseLatestRelease(from: Data(feedJSON.utf8), currentVersion: current)
+        )
+        #expect(release.tagName == "macos-v0.4.2")
+        #expect(release.displayVersion == "0.4.2")
+        #expect(release.releasePageURL.absoluteString == "https://github.com/lnson/OKeyTreIME/releases/tag/macos-v0.4.2")
+        #expect(
+            release.pkgDownloadURL?.absoluteString
+                == "https://github.com/lnson/OKeyTreIME/releases/download/macos-v0.4.2/OKeyTre-v0.4.2.pkg"
+        )
+
+        let alreadyCurrent = try #require(AppVersion("0.4.2"))
+        #expect(try UpdateManager.parseLatestRelease(from: Data(feedJSON.utf8), currentVersion: alreadyCurrent) == nil)
+    }
+
     @Test("Background checks enforce 24-hour interval, toggle state, and skipped versions")
     func backgroundCheckScheduleAndSkipBehavior() async throws {
         let suiteName = "com.okeytre.tests.updates.\(UUID().uuidString)"

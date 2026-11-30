@@ -123,11 +123,25 @@ function Update-WindowsVersion([string]$TargetVersion) {
     $appVerContent = Get-Content $AppVersionPath -Raw
     $appVerContent = [regex]::Replace($appVerContent, 'kCurrentAppVersionString\s*=\s*"[^"]+"', "kCurrentAppVersionString = `"$TargetVersion`"")
     Set-Content -Path $AppVersionPath -Value $appVerContent -NoNewline -Encoding UTF8
+
+    $buildWinScript = Join-Path $ScriptDir "build-windows.ps1"
+    if (Test-Path $buildWinScript) {
+        $bwContent = Get-Content $buildWinScript -Raw
+        $bwContent = [regex]::Replace($bwContent, '\$version\s*=\s*"[^"]+"', "`$version = `"$TargetVersion`"", 1)
+        Set-Content -Path $buildWinScript -Value $bwContent -NoNewline -Encoding UTF8
+    }
+
+    $smartScreenScript = Join-Path $ScriptDir "submit-smartscreen.ps1"
+    if (Test-Path $smartScreenScript) {
+        $ssContent = Get-Content $smartScreenScript -Raw
+        $ssContent = [regex]::Replace($ssContent, 'return\s+"[0-9]+(?:\.[0-9]+)*(?:-[0-9A-Za-z.-]+)?"', "return `"$TargetVersion`"", 1)
+        Set-Content -Path $smartScreenScript -Value $ssContent -NoNewline -Encoding UTF8
+    }
 }
 
 $CurrentVersion = Get-CurrentWindowsVersion
 if ($Version) {
-    $Normalized = $Version -replace '^[vV]', ''
+    $Normalized = $Version -replace '^(?i:windows-)?[vV]?', ''
     if ($Normalized -ne $CurrentVersion) {
         Write-Host "==> Updating Windows version: $CurrentVersion -> $Normalized"
         Update-WindowsVersion $Normalized
@@ -137,9 +151,10 @@ if ($Version) {
     $ResolvedVersion = $CurrentVersion
 }
 
-$Tag = "v$ResolvedVersion"
+$AssetTag = "v$ResolvedVersion"
+$ReleaseTag = "windows-v$ResolvedVersion"
 $StageDir = Join-Path $RepoRoot "build\windows-release"
-$ZipPath = Join-Path $RepoRoot "build\OKeyTre-$Tag-windows-x64.zip"
+$ZipPath = Join-Path $RepoRoot "build\OKeyTre-$AssetTag-windows-x64.zip"
 $ExePath = Join-Path $RepoRoot "bazel-bin\windows\OKeyTre.exe"
 $StagedExe = Join-Path $StageDir "OKeyTre.exe"
 $IsSigned = $false
@@ -169,7 +184,7 @@ if ($PublishOnly) {
         throw "OKeyTre.exe is currently running from bazel-bin (PID $($runningBazelExe.Id)). Quit it from the system tray before building a release."
     }
 
-    Write-Host "==> Preparing OKeyTre $Tag (Windows x64, static VC++ runtime)"
+    Write-Host "==> Preparing OKeyTre $AssetTag [GitHub tag: $ReleaseTag] (Windows x64, static VC++ runtime)"
 
     if (-not $SkipTests) {
         Write-Host "==> Running C++ engine, compiler, and Windows logic unit tests..."
@@ -242,7 +257,7 @@ $ZipSha256 = (Get-FileHash -Algorithm SHA256 $ZipPath).Hash.ToLowerInvariant()
 Write-Host ""
 Write-Host "Built Windows release archive successfully!"
 Write-Host "  File   : $ZipPath ($ZipSizeKB KB)"
-Write-Host "  Tag    : $Tag"
+Write-Host "  Tag    : $ReleaseTag"
 Write-Host "  Signed : $(if ($IsSigned) { 'yes (Authenticode)' } else { 'no (unsigned)' })"
 Write-Host "  SHA256 : $ZipSha256"
 
@@ -260,6 +275,7 @@ if ($Publish) {
     }
 
     $assetName = Split-Path -Leaf $ZipPath
+    $releaseTitle = "$AppDisplayName $AssetTag (Windows)"
     $winHeading = "### Installation (Windows 10/11 x64)"
     $releaseNotes = @"
 $winHeading
@@ -283,27 +299,27 @@ $winHeading
 
     $gh = Find-Tool @("gh")
     if ($gh) {
-        Write-Host "==> Publishing $assetName to GitHub Release $Tag ($GitHubRepo)..."
+        Write-Host "==> Publishing $assetName to GitHub Release $ReleaseTag ($GitHubRepo)..."
         $prevEap = $ErrorActionPreference
         $ErrorActionPreference = "Continue"
-        $existingBody = (& $gh release view $Tag --repo $GitHubRepo --json body --jq ".body" 2>$null) -join "`n"
+        $existingBody = (& $gh release view $ReleaseTag --repo $GitHubRepo --json body --jq ".body" 2>$null) -join "`n"
         $releaseExists = ($LASTEXITCODE -eq 0)
         $ErrorActionPreference = $prevEap
 
         if ($releaseExists) {
-            Write-Host "    Release $Tag already exists - uploading/updating asset and merging Windows notes..."
-            & $gh release upload $Tag $ZipPath --repo $GitHubRepo --clobber
+            Write-Host "    Release $ReleaseTag already exists - uploading/updating asset and merging Windows notes..."
+            & $gh release upload $ReleaseTag $ZipPath --repo $GitHubRepo --clobber
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             $mergedNotes = Merge-ReleaseNotes $existingBody $winHeading $releaseNotes
-            & $gh release edit $Tag --repo $GitHubRepo --notes $mergedNotes
+            & $gh release edit $ReleaseTag --repo $GitHubRepo --title $releaseTitle --notes $mergedNotes
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         } else {
-            $ghArgs = @("release", "create", $Tag, $ZipPath, "--repo", $GitHubRepo, "--target", $headSha, "--title", "$AppDisplayName $Tag", "--notes", $releaseNotes)
+            $ghArgs = @("release", "create", $ReleaseTag, $ZipPath, "--repo", $GitHubRepo, "--target", $headSha, "--title", $releaseTitle, "--notes", $releaseNotes)
             if ($Prerelease) { $ghArgs += "--prerelease" } else { $ghArgs += "--latest" }
             & $gh @ghArgs
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         }
-        Write-Host "Published to GitHub Releases: https://github.com/$GitHubRepo/releases/tag/$Tag"
+        Write-Host "Published to GitHub Releases: https://github.com/$GitHubRepo/releases/tag/$ReleaseTag"
     } elseif ($env:GITHUB_TOKEN) {
         Write-Host "==> Publishing $assetName via GitHub REST API ($GitHubRepo)..."
         $headers = @{
@@ -315,21 +331,21 @@ $winHeading
 
         $release = $null
         try {
-            $release = Invoke-RestMethod -Method Get -Uri "https://api.github.com/repos/$GitHubRepo/releases/tags/$Tag" -Headers $headers
-            Write-Host "    Release $Tag already exists - replacing asset and merging Windows notes..."
+            $release = Invoke-RestMethod -Method Get -Uri "https://api.github.com/repos/$GitHubRepo/releases/tags/$ReleaseTag" -Headers $headers
+            Write-Host "    Release $ReleaseTag already exists - replacing asset and merging Windows notes..."
             foreach ($existingAsset in $release.assets) {
                 if ($existingAsset.name -eq $assetName) {
                     Invoke-RestMethod -Method Delete -Uri "https://api.github.com/repos/$GitHubRepo/releases/assets/$($existingAsset.id)" -Headers $headers | Out-Null
                 }
             }
             $mergedNotes = Merge-ReleaseNotes ([string]$release.body) $winHeading $releaseNotes
-            $patchPayload = @{ body = $mergedNotes } | ConvertTo-Json
+            $patchPayload = @{ name = $releaseTitle; body = $mergedNotes } | ConvertTo-Json
             Invoke-RestMethod -Method Patch -Uri "https://api.github.com/repos/$GitHubRepo/releases/$($release.id)" -Headers $headers -Body $patchPayload -ContentType "application/json" | Out-Null
         } catch {
             $payload = @{
-                tag_name         = $Tag
+                tag_name         = $ReleaseTag
                 target_commitish = $headSha
-                name             = "$AppDisplayName $Tag"
+                name             = $releaseTitle
                 body             = $releaseNotes
                 draft            = $false
                 prerelease       = [bool]$Prerelease

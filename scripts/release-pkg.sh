@@ -35,8 +35,8 @@ usage() {
 Usage: ./scripts/release-pkg.sh [version] [options]
 
 Arguments:
-  version                      Optional target version (e.g. 0.4, v0.4.0). If provided,
-                               updates BazelInfo.plist and OKeyTre.xcodeproj automatically.
+  version                      Optional target version (e.g. 0.4.0, v0.4.0, macos-v0.4.0). If provided,
+                               updates BazelInfo.plist, OKeyTre.xcodeproj, UpdateManager.swift, and docs/index.html.
 
 Options:
   --adhoc                      Force ad-hoc app signing and unsigned .pkg installer
@@ -129,7 +129,10 @@ while [[ $# -gt 0 ]]; do
         usage >&2
         exit 1
       fi
-      TARGET_VERSION="${1#v}"
+      TARGET_VERSION="${1#macos-}"
+      TARGET_VERSION="${TARGET_VERSION#MacOS-}"
+      TARGET_VERSION="${TARGET_VERSION#MACOS-}"
+      TARGET_VERSION="${TARGET_VERSION#v}"
       TARGET_VERSION="${TARGET_VERSION#V}"
       shift
       ;;
@@ -179,6 +182,13 @@ if [[ -n "$TARGET_VERSION" ]]; then
       sed -i '' -E "s/MARKETING_VERSION = [^;]+;/MARKETING_VERSION = ${TARGET_VERSION};/g" "$PBXPROJ_PATH"
       sed -i '' -E "s/CURRENT_PROJECT_VERSION = [0-9]+;/CURRENT_PROJECT_VERSION = ${NEXT_BUILD};/g" "$PBXPROJ_PATH"
     fi
+    if [[ -f "$REPO_ROOT/OKeyTre/UpdateManager.swift" ]]; then
+      sed -i '' -E "s/return \"[0-9]+(\.[0-9]+)*(-[0-9A-Za-z.-]+)?\"/return \"${TARGET_VERSION}\"/g" "$REPO_ROOT/OKeyTre/UpdateManager.swift"
+      sed -i '' -E "s/\?\? AppVersion\(\"[0-9]+(\.[0-9]+)*(-[0-9A-Za-z.-]+)?\"\)!/?? AppVersion(\"${TARGET_VERSION}\")!/g" "$REPO_ROOT/OKeyTre/UpdateManager.swift"
+    fi
+    if [[ -f "$REPO_ROOT/docs/index.html" ]]; then
+      sed -i '' -E "s/\"softwareVersion\": \"[^\"]+\"/\"softwareVersion\": \"${TARGET_VERSION}\"/g" "$REPO_ROOT/docs/index.html"
+    fi
     VERSION="$TARGET_VERSION"
   else
     VERSION="$CURRENT_VERSION"
@@ -187,7 +197,8 @@ else
   VERSION="$CURRENT_VERSION"
 fi
 
-TAG="v${VERSION}"
+ASSET_TAG="v${VERSION}"
+RELEASE_TAG="macos-v${VERSION}"
 WORK_DIR="$REPO_ROOT/build/pkg-staging"
 PAYLOAD_ROOT="$WORK_DIR/payload"
 SCRIPTS_STAGE="$WORK_DIR/scripts"
@@ -195,7 +206,7 @@ COMPONENT_PLIST="$WORK_DIR/Component.plist"
 DISTRIBUTION_XML="$WORK_DIR/Distribution.xml"
 COMPONENT_PKG="$WORK_DIR/OKeyTre-component.pkg"
 UNSIGNED_PKG="$WORK_DIR/OKeyTre-unsigned.pkg"
-PKG_PATH="$REPO_ROOT/build/OKeyTre-${TAG}.pkg"
+PKG_PATH="$REPO_ROOT/build/OKeyTre-${ASSET_TAG}.pkg"
 APP_BUNDLE="$PAYLOAD_ROOT/Library/Input Methods/OKeyTre.app"
 APP_BIN="$APP_BUNDLE/Contents/MacOS/OKeyTre"
 APP_PLIST="$APP_BUNDLE/Contents/Info.plist"
@@ -211,7 +222,7 @@ if [[ "$PUBLISH_ONLY" -eq 1 ]]; then
     NOTARIZED=1
   fi
 else
-  echo "==> Preparing ÔKêyTre ${TAG} (architectures: ${CPUS})"
+  echo "==> Preparing ÔKêyTre ${ASSET_TAG} [GitHub tag: ${RELEASE_TAG}] (architectures: ${CPUS})"
 
   if [[ "$RUN_TESTS" -eq 1 ]]; then
     echo "==> Running C++, imec, and Swift unit tests..."
@@ -377,7 +388,7 @@ COMPONENT_EOF
   cat <<DIST_EOF > "$DISTRIBUTION_XML"
 <?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
-    <title>ÔKêyTre ${TAG}</title>
+    <title>ÔKêyTre ${ASSET_TAG}</title>
     <options customize="never" require-scripts="true" hostArchitectures="${HOST_ARCHS}"/>
     <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
     <volume-check>
@@ -455,7 +466,7 @@ fi
 echo ""
 echo "✅ Built release PKG successfully!"
 echo "   File     : ${PKG_PATH#$REPO_ROOT/} (${PKG_SIZE})"
-echo "   Tag      : ${TAG}"
+echo "   Tag      : ${RELEASE_TAG}"
 echo "   App Sign : $([[ "$USE_DEVELOPER_ID" -eq 1 ]] && echo "$SIGN_IDENTITY" || echo "adhoc")"
 echo "   Pkg Sign : $([[ "$USE_INSTALLER_ID" -eq 1 ]] && echo "$INSTALLER_IDENTITY" || echo "unsigned")"
 echo "   Notarized: $([[ "$NOTARIZED" -eq 1 ]] && echo "yes (stapled)" || echo "no")"
@@ -477,6 +488,7 @@ if [[ "$PUBLISH_RELEASE" -eq 1 ]]; then
   fi
 
   MAC_HEADING="### Installation (macOS 14.0+, Apple Silicon & Intel)"
+  RELEASE_TITLE="ÔKêyTre ${ASSET_TAG} (macOS)"
 
   merge_release_notes() {
     python3 -c '
@@ -495,22 +507,22 @@ print(merged)
 ' "$1" "$MAC_HEADING" "$RELEASE_NOTES"
   }
 
-  echo "==> Publishing ${TAG} (${HEAD_SHA:0:7}) to GitHub (${GITHUB_REPO})..."
+  echo "==> Publishing ${RELEASE_TAG} (${HEAD_SHA:0:7}) to GitHub (${GITHUB_REPO})..."
   if command -v gh >/dev/null 2>&1; then
-    if EXISTING_BODY="$(gh release view "$TAG" --repo "$GITHUB_REPO" --json body --jq '.body' 2>/dev/null)"; then
-      echo "    Release ${TAG} already exists - uploading/updating PKG and merging macOS notes..."
-      gh release upload "$TAG" "$PKG_PATH" --repo "$GITHUB_REPO" --clobber
+    if EXISTING_BODY="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPO" --json body --jq '.body' 2>/dev/null)"; then
+      echo "    Release ${RELEASE_TAG} already exists - uploading/updating PKG and merging macOS notes..."
+      gh release upload "$RELEASE_TAG" "$PKG_PATH" --repo "$GITHUB_REPO" --clobber
       MERGED_NOTES="$(merge_release_notes "$EXISTING_BODY")"
-      gh release edit "$TAG" --repo "$GITHUB_REPO" --notes "$MERGED_NOTES"
-      echo "✅ Published to GitHub Releases: https://github.com/${GITHUB_REPO}/releases/tag/${TAG}"
+      gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPO" --title "$RELEASE_TITLE" --notes "$MERGED_NOTES"
+      echo "✅ Published to GitHub Releases: https://github.com/${GITHUB_REPO}/releases/tag/${RELEASE_TAG}"
     else
-      GH_FLAGS=(--repo "$GITHUB_REPO" --target "$HEAD_SHA" --title "ÔKêyTre ${TAG}" --notes "$RELEASE_NOTES")
+      GH_FLAGS=(--repo "$GITHUB_REPO" --target "$HEAD_SHA" --title "$RELEASE_TITLE" --notes "$RELEASE_NOTES")
       if [[ "$PRERELEASE" -eq 1 ]]; then
         GH_FLAGS+=(--prerelease)
       else
         GH_FLAGS+=(--latest)
       fi
-      gh release create "$TAG" "$PKG_PATH" "${GH_FLAGS[@]}"
+      gh release create "$RELEASE_TAG" "$PKG_PATH" "${GH_FLAGS[@]}"
     fi
   elif [[ -n "${GITHUB_TOKEN:-}" ]]; then
     PKG_NAME="$(basename "$PKG_PATH")"
@@ -518,8 +530,8 @@ print(merged)
       -H "Accept: application/vnd.github+json" \
       -H "Authorization: Bearer ${GITHUB_TOKEN}" \
       -H "X-GitHub-Api-Version: 2022-11-28" \
-      "https://api.github.com/repos/${GITHUB_REPO}/releases/tags/${TAG}" 2>/dev/null)"; then
-      echo "    Release ${TAG} already exists - replacing PKG and merging macOS notes..."
+      "https://api.github.com/repos/${GITHUB_REPO}/releases/tags/${RELEASE_TAG}" 2>/dev/null)"; then
+      echo "    Release ${RELEASE_TAG} already exists - replacing PKG and merging macOS notes..."
       RELEASE_ID="$(python3 -c 'import json, sys; print(json.loads(sys.stdin.read())["id"])' <<<"$RESPONSE")"
       EXISTING_BODY="$(python3 -c 'import json, sys; print(json.loads(sys.stdin.read()).get("body") or "")' <<<"$RESPONSE")"
       EXISTING_ASSET_ID="$(python3 -c '
@@ -538,7 +550,7 @@ for asset in json.loads(sys.stdin.read()).get("assets", []):
           "https://api.github.com/repos/${GITHUB_REPO}/releases/assets/${EXISTING_ASSET_ID}" >/dev/null
       fi
       MERGED_NOTES="$(merge_release_notes "$EXISTING_BODY")"
-      PATCH_PAYLOAD="$(python3 -c 'import json, sys; print(json.dumps({"body": sys.argv[1]}))' "$MERGED_NOTES")"
+      PATCH_PAYLOAD="$(python3 -c 'import json, sys; print(json.dumps({"name": sys.argv[1], "body": sys.argv[2]}))' "$RELEASE_TITLE" "$MERGED_NOTES")"
       curl -fsSL -X PATCH \
         -H "Accept: application/vnd.github+json" \
         -H "Authorization: Bearer ${GITHUB_TOKEN}" \
@@ -549,16 +561,16 @@ for asset in json.loads(sys.stdin.read()).get("assets", []):
       IS_PRERELEASE=$([[ "$PRERELEASE" -eq 1 ]] && echo "true" || echo "false")
       CREATE_PAYLOAD="$(python3 -c '
 import json, sys
-tag, sha, notes, pre = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4] == "true"
+tag, sha, title, notes, pre = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5] == "true"
 print(json.dumps({
     "tag_name": tag,
     "target_commitish": sha,
-    "name": f"ÔKêyTre {tag}",
+    "name": title,
     "body": notes,
     "draft": False,
     "prerelease": pre,
 }))
-' "$TAG" "$HEAD_SHA" "$RELEASE_NOTES" "$IS_PRERELEASE")"
+' "$RELEASE_TAG" "$HEAD_SHA" "$RELEASE_TITLE" "$RELEASE_NOTES" "$IS_PRERELEASE")"
 
       RESPONSE="$(curl -fsSL -X POST \
         -H "Accept: application/vnd.github+json" \

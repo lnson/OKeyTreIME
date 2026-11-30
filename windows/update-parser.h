@@ -12,9 +12,6 @@
 
 namespace okeytre::win {
 
-inline constexpr std::string_view kReleasesWebUrl =
-    "https://github.com/lnson/OKeyTreIME/releases/latest";
-
 struct UpdateRelease {
   std::string tag_name;
   AppVersion version;
@@ -32,9 +29,9 @@ struct UpdateRelease {
 // *.githubusercontent.com.
 bool IsValidatedGitHubUrl(std::string_view url);
 
-// Parses a GitHub Releases API JSON payload and returns an `UpdateRelease` if
-// it represents a non-draft, non-prerelease version strictly newer than
-// `current_version`.
+// Parses a GitHub Releases API JSON payload (either a `/releases` array or a
+// single release object) and returns the newest Windows-applicable non-draft,
+// non-prerelease `UpdateRelease` strictly newer than `current_version`.
 std::optional<UpdateRelease> ParseLatestGitHubRelease(
     std::string_view json_body, const AppVersion& current_version);
 

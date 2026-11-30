@@ -202,10 +202,10 @@ final class UpdateManager: ObservableObject {
     nonisolated static let checkInterval: TimeInterval = 24 * 60 * 60
     nonisolated static let retryInterval: TimeInterval = 60 * 60
     nonisolated static let latestReleaseAPIURL = URL(
-        string: "https://api.github.com/repos/lnson/OKeyTreIME/releases/latest"
+        string: "https://api.github.com/repos/lnson/OKeyTreIME/releases?per_page=20"
     )!
     nonisolated static let releasesWebURL = URL(
-        string: "https://github.com/lnson/OKeyTreIME/releases/latest"
+        string: "https://github.com/lnson/OKeyTreIME/releases"
     )!
 
     static let currentAppVersionString: String = {
@@ -435,20 +435,39 @@ final class UpdateManager: ObservableObject {
         return request
     }
 
-    nonisolated static func parseLatestRelease(
-        from data: Data,
+    /// Parses a macOS release tag (`macos-v0.4.0`) or legacy unified tag (`v0.3.3`),
+    /// explicitly rejecting Windows-scoped tags (`windows-v*`).
+    nonisolated static func parseMacOSReleaseTag(_ rawTag: String) -> (version: AppVersion, isExplicitMacOSTag: Bool)? {
+        let trimmed = rawTag.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = trimmed.lowercased()
+        if lower.hasPrefix("windows-") {
+            return nil
+        }
+        if lower.hasPrefix("macos-") {
+            let suffix = String(trimmed.dropFirst("macos-".count))
+            guard !suffix.isEmpty, let version = AppVersion(suffix) else {
+                return nil
+            }
+            return (version, true)
+        }
+        guard let version = AppVersion(trimmed) else {
+            return nil
+        }
+        return (version, false)
+    }
+
+    private nonisolated static func candidateMacOSRelease(
+        from payload: GitHubReleasePayload,
         currentVersion: AppVersion
-    ) throws -> UpdateRelease? {
-        let payload = try JSONDecoder().decode(GitHubReleasePayload.self, from: data)
+    ) -> UpdateRelease? {
         if payload.draft == true || payload.prerelease == true {
             return nil
         }
-        guard let latestVersion = AppVersion(payload.tagName),
-              latestVersion > currentVersion else {
+        guard let parsedTag = parseMacOSReleaseTag(payload.tagName),
+              parsedTag.version > currentVersion else {
             return nil
         }
 
-        let releasePageURL = validatedGitHubURL(payload.htmlURL) ?? releasesWebURL
         let pkgURL = payload.assets?
             .first(where: { $0.name.lowercased().hasSuffix(".pkg") })
             .flatMap { validatedGitHubURL($0.browserDownloadURL) }
@@ -456,13 +475,54 @@ final class UpdateManager: ObservableObject {
             .first(where: { $0.name.lowercased().hasSuffix(".dmg") })
             .flatMap { validatedGitHubURL($0.browserDownloadURL) }
 
+        // Ignore unprefixed releases whose non-empty asset list contains only non-macOS binaries.
+        let hasMacOSAsset = payload.assets?.contains { asset in
+            let lower = asset.name.lowercased()
+            return lower.hasSuffix(".pkg") || lower.hasSuffix(".dmg")
+        } ?? false
+        if !parsedTag.isExplicitMacOSTag,
+           let assets = payload.assets,
+           !assets.isEmpty,
+           !hasMacOSAsset {
+            return nil
+        }
+
+        let releasePageURL = validatedGitHubURL(payload.htmlURL) ?? releasesWebURL
         return UpdateRelease(
             tagName: payload.tagName,
-            version: latestVersion,
+            version: parsedTag.version,
             releasePageURL: releasePageURL,
             pkgDownloadURL: pkgURL,
             dmgDownloadURL: dmgURL
         )
+    }
+
+    nonisolated static func parseLatestRelease(
+        from data: Data,
+        currentVersion: AppVersion
+    ) throws -> UpdateRelease? {
+        let decoder = JSONDecoder()
+        let payloads: [GitHubReleasePayload]
+        if let list = try? decoder.decode([GitHubReleasePayload].self, from: data) {
+            payloads = list
+        } else {
+            payloads = [try decoder.decode(GitHubReleasePayload.self, from: data)]
+        }
+
+        var bestRelease: UpdateRelease?
+        for payload in payloads {
+            guard let candidate = candidateMacOSRelease(from: payload, currentVersion: currentVersion) else {
+                continue
+            }
+            if let existing = bestRelease {
+                if candidate.version > existing.version {
+                    bestRelease = candidate
+                }
+            } else {
+                bestRelease = candidate
+            }
+        }
+        return bestRelease
     }
 
     private nonisolated static func validatedGitHubURL(_ raw: String) -> URL? {

@@ -65,7 +65,7 @@ Each rule can be toggled individually under **Tones & Spelling**:
   bazel test //...
   bazel build --config=release //:OKeyTreApp
   ```
-  Or to build the macOS `.pkg` installer (`build/OKeyTre-v*.pkg`):
+  Or to build and publish the macOS `.pkg` installer (`build/OKeyTre-v*.pkg`, GitHub tag `macos-v<version>`):
   ```zsh
   ./scripts/release-pkg.sh --adhoc
   ```
@@ -73,7 +73,7 @@ Each rule can be toggled individually under **Tones & Spelling**:
   ```powershell
   .\scripts\build-windows.ps1 -Release -Package
   ```
-  Or to build, verify static CRT, package, and publish to GitHub Releases:
+  Or to build, verify static CRT, package, and publish to GitHub Releases (`windows-v<version>`):
   ```powershell
   .\scripts\release-windows.ps1 -Publish
   ```

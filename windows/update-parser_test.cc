@@ -51,27 +51,107 @@ TEST(UpdateParserTest, ParsesNewerReleaseWithWindowsAsset) {
   EXPECT_EQ(release->release_page_url,
             "https://github.com/lnson/OKeyTreIME/releases/tag/v0.4.0");
   ASSERT_TRUE(release->windows_download_url.has_value());
-  EXPECT_EQ(
-      *release->windows_download_url,
-      "https://github.com/lnson/OKeyTreIME/releases/download/v0.4.0/OKeyTre-v0.4.0-windows-x64.zip");
+  EXPECT_EQ(*release->windows_download_url,
+            "https://github.com/lnson/OKeyTreIME/releases/download/v0.4.0/"
+            "OKeyTre-v0.4.0-windows-x64.zip");
 }
 
 TEST(UpdateParserTest, IgnoresDraftPrereleaseAndOlderVersions) {
   auto current = AppVersion::Parse("0.3");
   ASSERT_TRUE(current.has_value());
 
-  EXPECT_FALSE(ParseLatestGitHubRelease(
-                   R"({"tag_name":"v0.3.0","html_url":"https://github.com/lnson/OKeyTreIME"})",
-                   *current)
-                   .has_value());
-  EXPECT_FALSE(ParseLatestGitHubRelease(
-                   R"({"tag_name":"v0.4","draft":true,"html_url":"https://github.com/lnson/OKeyTreIME"})",
-                   *current)
-                   .has_value());
-  EXPECT_FALSE(ParseLatestGitHubRelease(
-                   R"({"tag_name":"v0.4","prerelease":true,"html_url":"https://github.com/lnson/OKeyTreIME"})",
-                   *current)
-                   .has_value());
+  EXPECT_FALSE(
+      ParseLatestGitHubRelease(
+          R"({"tag_name":"v0.3.0","html_url":"https://github.com/lnson/OKeyTreIME"})",
+          *current)
+          .has_value());
+  EXPECT_FALSE(
+      ParseLatestGitHubRelease(
+          R"({"tag_name":"v0.4","draft":true,"html_url":"https://github.com/lnson/OKeyTreIME"})",
+          *current)
+          .has_value());
+  EXPECT_FALSE(
+      ParseLatestGitHubRelease(
+          R"({"tag_name":"v0.4","prerelease":true,"html_url":"https://github.com/lnson/OKeyTreIME"})",
+          *current)
+          .has_value());
+  EXPECT_FALSE(
+      ParseLatestGitHubRelease(
+          R"({"tag_name":"windows-v0.4","html_url":"https://evil.example.com/release"})",
+          *current)
+          .has_value());
+}
+
+TEST(UpdateParserTest, SelectsHighestWindowsTaggedReleaseAndIgnoresMacOSTags) {
+  constexpr std::string_view kFeedPayload = R"json([
+    {
+      "tag_name": "macos-v0.9.0",
+      "html_url": "https://github.com/lnson/OKeyTreIME/releases/tag/macos-v0.9.0",
+      "draft": false,
+      "prerelease": false,
+      "assets": [
+        {
+          "name": "OKeyTre-v0.9.0.pkg",
+          "browser_download_url": "https://github.com/lnson/OKeyTreIME/releases/download/macos-v0.9.0/OKeyTre-v0.9.0.pkg"
+        }
+      ]
+    },
+    {
+      "tag_name": "v0.8.0",
+      "html_url": "https://github.com/lnson/OKeyTreIME/releases/tag/v0.8.0",
+      "draft": false,
+      "prerelease": false,
+      "assets": [
+        {
+          "name": "OKeyTre-v0.8.0.pkg",
+          "browser_download_url": "https://github.com/lnson/OKeyTreIME/releases/download/v0.8.0/OKeyTre-v0.8.0.pkg"
+        }
+      ]
+    },
+    {
+      "tag_name": "windows-v0.3.4",
+      "html_url": "https://github.com/lnson/OKeyTreIME/releases/tag/windows-v0.3.4",
+      "draft": false,
+      "prerelease": false,
+      "assets": [
+        {
+          "name": "OKeyTre-v0.3.4-windows-x64.zip",
+          "browser_download_url": "https://github.com/lnson/OKeyTreIME/releases/download/windows-v0.3.4/OKeyTre-v0.3.4-windows-x64.zip"
+        }
+      ]
+    },
+    {
+      "tag_name": "windows-v0.3.5",
+      "html_url": "https://github.com/lnson/OKeyTreIME/releases/tag/windows-v0.3.5",
+      "draft": false,
+      "prerelease": false,
+      "assets": [
+        {
+          "name": "OKeyTre-v0.3.5-windows-x64.zip",
+          "browser_download_url": "https://github.com/lnson/OKeyTreIME/releases/download/windows-v0.3.5/OKeyTre-v0.3.5-windows-x64.zip"
+        }
+      ]
+    }
+  ])json";
+
+  const std::optional<AppVersion> current = AppVersion::Parse("0.3.4");
+  ASSERT_TRUE(current.has_value());
+
+  const std::optional<UpdateRelease> release =
+      ParseLatestGitHubRelease(kFeedPayload, *current);
+  ASSERT_TRUE(release.has_value());
+  EXPECT_EQ(release->tag_name, "windows-v0.3.5");
+  EXPECT_EQ(release->display_version(), "0.3.5");
+  EXPECT_EQ(release->release_page_url,
+            "https://github.com/lnson/OKeyTreIME/releases/tag/windows-v0.3.5");
+  ASSERT_TRUE(release->windows_download_url.has_value());
+  EXPECT_EQ(*release->windows_download_url,
+            "https://github.com/lnson/OKeyTreIME/releases/download/"
+            "windows-v0.3.5/OKeyTre-v0.3.5-windows-x64.zip");
+
+  const std::optional<AppVersion> up_to_date = AppVersion::Parse("0.3.5");
+  ASSERT_TRUE(up_to_date.has_value());
+  EXPECT_FALSE(ParseLatestGitHubRelease(kFeedPayload, *up_to_date).has_value());
 }
 
 }  // namespace

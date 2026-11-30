@@ -7,6 +7,7 @@
 #include <winhttp.h>
 
 #include "absl/cleanup/cleanup.h"
+#include "absl/strings/ascii.h"
 #include "absl/strings/match.h"
 #include "windows/localization.h"
 #include "yyjson.h"
@@ -14,6 +15,9 @@
 namespace okeytre::win {
 
 namespace {
+
+constexpr std::string_view kWindowsTagPrefix = "windows-";
+constexpr std::string_view kMacOSTagPrefix = "macos-";
 
 bool IsWindowsAssetName(std::string_view name) {
   const bool is_archive = absl::EndsWithIgnoreCase(name, ".zip") ||
@@ -29,6 +33,80 @@ std::string_view GetJsonString(yyjson_val* obj, const char* key) {
   yyjson_val* val = yyjson_obj_get(obj, key);
   if (!yyjson_is_str(val)) return {};
   return {yyjson_get_str(val), yyjson_get_len(val)};
+}
+
+std::optional<AppVersion> ParseWindowsReleaseTag(
+    std::string_view raw_tag, bool& is_explicit_windows_tag) {
+  const std::string_view trimmed = absl::StripAsciiWhitespace(raw_tag);
+  if (absl::StartsWithIgnoreCase(trimmed, kMacOSTagPrefix)) {
+    return std::nullopt;
+  }
+  if (absl::StartsWithIgnoreCase(trimmed, kWindowsTagPrefix)) {
+    const std::string_view suffix = trimmed.substr(kWindowsTagPrefix.size());
+    if (suffix.empty()) return std::nullopt;
+    is_explicit_windows_tag = true;
+    return AppVersion::Parse(suffix);
+  }
+  is_explicit_windows_tag = false;
+  return AppVersion::Parse(trimmed);
+}
+
+std::optional<UpdateRelease> ParseCandidateWindowsRelease(
+    yyjson_val* release_obj, const AppVersion& current_version) {
+  if (!yyjson_is_obj(release_obj)) return std::nullopt;
+
+  if (yyjson_is_true(yyjson_obj_get(release_obj, "draft")) ||
+      yyjson_is_true(yyjson_obj_get(release_obj, "prerelease"))) {
+    return std::nullopt;
+  }
+
+  const std::string_view tag_name = GetJsonString(release_obj, "tag_name");
+  if (tag_name.empty()) return std::nullopt;
+
+  bool is_explicit_windows_tag = false;
+  const std::optional<AppVersion> candidate_version =
+      ParseWindowsReleaseTag(tag_name, is_explicit_windows_tag);
+  if (!candidate_version.has_value() || *candidate_version <= current_version) {
+    return std::nullopt;
+  }
+
+  bool has_any_asset = false;
+  bool has_windows_asset_name = false;
+  std::optional<std::string> win_download_url;
+  yyjson_val* assets = yyjson_obj_get(release_obj, "assets");
+  if (yyjson_is_arr(assets)) {
+    has_any_asset = yyjson_arr_size(assets) > 0;
+    size_t idx = 0;
+    size_t max = 0;
+    yyjson_val* item = nullptr;
+    yyjson_arr_foreach(assets, idx, max, item) {
+      if (!yyjson_is_obj(item)) continue;
+      const std::string_view name = GetJsonString(item, "name");
+      if (!IsWindowsAssetName(name)) continue;
+      has_windows_asset_name = true;
+      const std::string_view url = GetJsonString(item, "browser_download_url");
+      if (!win_download_url.has_value() && IsValidatedGitHubUrl(url)) {
+        win_download_url = std::string(url);
+      }
+    }
+  }
+
+  // Ignore unprefixed legacy tags whose non-empty asset list contains only
+  // non-Windows installers (e.g. macOS .pkg / .dmg).
+  if (!is_explicit_windows_tag && has_any_asset && !has_windows_asset_name) {
+    return std::nullopt;
+  }
+
+  const std::string_view html_url = GetJsonString(release_obj, "html_url");
+  if (!IsValidatedGitHubUrl(html_url)) {
+    return std::nullopt;
+  }
+  return UpdateRelease{
+      .tag_name = std::string(tag_name),
+      .version = *candidate_version,
+      .release_page_url = std::string(html_url),
+      .windows_download_url = std::move(win_download_url),
+  };
 }
 
 }  // namespace
@@ -63,45 +141,29 @@ std::optional<UpdateRelease> ParseLatestGitHubRelease(
   const auto free_doc = absl::MakeCleanup([doc]() { yyjson_doc_free(doc); });
 
   yyjson_val* root = yyjson_doc_get_root(doc);
-  if (!yyjson_is_obj(root)) return std::nullopt;
+  if (root == nullptr) return std::nullopt;
 
-  if (yyjson_is_true(yyjson_obj_get(root, "draft")) ||
-      yyjson_is_true(yyjson_obj_get(root, "prerelease"))) {
+  if (yyjson_is_obj(root)) {
+    return ParseCandidateWindowsRelease(root, current_version);
+  }
+  if (!yyjson_is_arr(root)) {
     return std::nullopt;
   }
 
-  const std::string_view tag_name = GetJsonString(root, "tag_name");
-  if (tag_name.empty()) return std::nullopt;
-
-  const std::optional<AppVersion> latest_version = AppVersion::Parse(tag_name);
-  if (latest_version <= current_version) return std::nullopt;
-
-  const std::string_view html_url = GetJsonString(root, "html_url");
-
-  std::optional<std::string> win_download_url;
-  yyjson_val* assets = yyjson_obj_get(root, "assets");
-  if (yyjson_is_arr(assets)) {
-    size_t idx = 0;
-    size_t max = 0;
-    yyjson_val* item = nullptr;
-    yyjson_arr_foreach(assets, idx, max, item) {
-      if (!yyjson_is_obj(item)) continue;
-      const std::string_view name = GetJsonString(item, "name");
-      const std::string_view url = GetJsonString(item, "browser_download_url");
-      if (IsWindowsAssetName(name) && IsValidatedGitHubUrl(url)) {
-        win_download_url = std::string(url);
-        break;
-      }
+  std::optional<UpdateRelease> best_release;
+  size_t idx = 0;
+  size_t max = 0;
+  yyjson_val* item = nullptr;
+  yyjson_arr_foreach(root, idx, max, item) {
+    std::optional<UpdateRelease> candidate =
+        ParseCandidateWindowsRelease(item, current_version);
+    if (!candidate.has_value()) continue;
+    if (!best_release.has_value() ||
+        candidate->version > best_release->version) {
+      best_release = std::move(candidate);
     }
   }
-
-  return UpdateRelease{
-      .tag_name = std::string(tag_name),
-      .version = *latest_version,
-      .release_page_url = std::string(
-          IsValidatedGitHubUrl(html_url) ? html_url : kReleasesWebUrl),
-      .windows_download_url = std::move(win_download_url),
-  };
+  return best_release;
 }
 
 }  // namespace okeytre::win
