@@ -559,7 +559,11 @@ final class InputSourceManager: ObservableObject {
     }
 
     private static func closeRunningSystemSettingsForCleanConsentPrompt() {
-        let settingsBundleIDs = ["com.apple.systempreferences", "com.apple.Settings"]
+        let settingsBundleIDs = [
+            "com.apple.systempreferences",
+            "com.apple.Settings",
+            "com.apple.Keyboard-Settings.extension",
+        ]
         var terminatedAny = false
         for id in settingsBundleIDs {
             for running in NSRunningApplication.runningApplications(withBundleIdentifier: id)
@@ -568,19 +572,44 @@ final class InputSourceManager: ObservableObject {
                 terminatedAny = true
             }
         }
-        guard terminatedAny else { return }
-        let deadline = Date(timeIntervalSinceNow: 1.5)
-        while Date() < deadline {
-            let stillOpen = settingsBundleIDs.contains { id in
-                NSRunningApplication.runningApplications(withBundleIdentifier: id)
-                    .contains { !$0.isTerminated }
+        if terminatedAny {
+            let deadline = Date(timeIntervalSinceNow: 1.5)
+            while Date() < deadline {
+                let stillOpen = settingsBundleIDs.contains { id in
+                    NSRunningApplication.runningApplications(withBundleIdentifier: id)
+                        .contains { !$0.isTerminated }
+                }
+                if !stillOpen { break }
+                pumpEventLoop(for: 0.05)
             }
-            if !stillOpen { break }
-            pumpEventLoop(for: 0.05)
+            // Wait for `launchservicesd` / `CoreServicesUIAgent` to evict the terminated System
+            // Settings ASN; otherwise `TISEnableInputSource` immediately fails with `procNotFound (-600)`.
+            pumpEventLoop(for: 0.50)
         }
-        // Wait for `launchservicesd` / `CoreServicesUIAgent` to evict the terminated System Settings
-        // ASN; otherwise `TISEnableInputSource` immediately fails with `procNotFound (-600)`.
-        pumpEventLoop(for: 0.50)
+        clearKeyboardSettingsExtensionIntlDataCache()
+    }
+
+    /// Removes only `KeyboardSettings.appex`'s per-extension `IntlDataCache` copy inside
+    /// `$DARWIN_USER_CACHE_DIR/com.apple.Keyboard-Settings.extension/` (never the user's top-level
+    /// `IntlDataCache`). Without this, `KeyboardSettings` can stay pinned to a pre-install cache
+    /// that lacks `OKeyTre`, dropping `inputSourceToBeEnabled` and hiding `ÔKêyTre` from `+`.
+    private nonisolated static func clearKeyboardSettingsExtensionIntlDataCache() {
+        var buffer = [CChar](repeating: 0, count: Int(PATH_MAX))
+        let len = confstr(_CS_DARWIN_USER_CACHE_DIR, &buffer, buffer.count)
+        guard len > 0, len <= buffer.count else { return }
+        let cacheRoot = String(cString: buffer)
+        let extCacheDir = URL(fileURLWithPath: cacheRoot, isDirectory: true)
+            .appendingPathComponent("com.apple.Keyboard-Settings.extension", isDirectory: true)
+        let fm = FileManager.default
+        guard let entries = try? fm.contentsOfDirectory(
+            at: extCacheDir,
+            includingPropertiesForKeys: nil
+        ) else {
+            return
+        }
+        for url in entries where url.lastPathComponent.hasPrefix("com.apple.IntlDataCache") {
+            try? fm.removeItem(at: url)
+        }
     }
 
     /// HIToolbox pasteboard caches that mirror enabled input source descriptors and selectable UI
