@@ -321,12 +321,15 @@ if [ -x "$LSREGISTER" ]; then
 fi
 
 # Launch a short-lived LaunchServices helper instance as the logged-in Aqua user to register,
-# prompt/enable (via macOS's native 1-click "Allow" sheet on first install), and auto-select `OKT`.
+# prompt/enable (via macOS's native 1-click "Allow" sheet on first install), ensure the
+# background IMKServer is running, and auto-select `ÔKT` without double-killing TextInputMenuAgent.
 CONSOLE_USER="$(/usr/bin/stat -f '%Su' /dev/console 2>/dev/null || true)"
 CONSOLE_UID="$(/usr/bin/stat -f '%u' /dev/console 2>/dev/null || true)"
 if [ -n "$CONSOLE_USER" ] && [ "$CONSOLE_USER" != "root" ] && [ "$CONSOLE_USER" != "loginwindow" ] && [ -n "$CONSOLE_UID" ]; then
-  /bin/launchctl asuser "$CONSOLE_UID" /usr/bin/killall TextInputMenuAgent TextInputSwitcher CursorUIViewService >/dev/null 2>&1 || true
-  /bin/launchctl asuser "$CONSOLE_UID" /usr/bin/open -n -g -a "$APP_PATH" --args --register-input-source --select-input-source --postinstall-delay >/dev/null 2>&1 || true
+  if [ -x "$LSREGISTER" ]; then
+    /bin/launchctl asuser "$CONSOLE_UID" "$LSREGISTER" -f -R -trusted "$APP_PATH" >/dev/null 2>&1 || true
+  fi
+  /bin/launchctl asuser "$CONSOLE_UID" /usr/bin/open -n -a "$APP_PATH" --args --register-input-source --select-input-source --postinstall-delay >/dev/null 2>&1 || true
 fi
 
 exit 0

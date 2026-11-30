@@ -806,5 +806,46 @@ struct AppDefaultsTests {
         #expect(manager.isEffectivelyActive)
         #expect(typeThroughManager("vieetj ") == "việt ")
     }
+
+    @Test("InputSourceManager helper event-loop pump and sysctl process uptime work pre-NSApp.run()")
+    @MainActor
+    func helperPumpEventLoopAndProcessUptime() {
+        #expect(InputSourceManager.processUptimeSeconds(pid: -1) == nil)
+        let ownUptime = InputSourceManager.processUptimeSeconds(
+            pid: ProcessInfo.processInfo.processIdentifier
+        )
+        #expect(ownUptime != nil)
+        if let ownUptime {
+            #expect(ownUptime >= 0)
+        }
+
+        let start = ProcessInfo.processInfo.systemUptime
+        InputSourceManager.pumpEventLoop(for: 0.08)
+        let elapsed = ProcessInfo.processInfo.systemUptime - start
+        #expect(elapsed >= 0.06)
+    }
+
+    @Test("InputSourceManager invalidates HIToolbox installed & enabled caches before AppKit enabled notification")
+    func inputSourceNotificationOrderAndPasteboardCaches() throws {
+        #expect(InputSourceManager.inputSourceCachePasteboardNames.contains("AppleIntlFileCacheModificationDatePasteboard"))
+        #expect(InputSourceManager.inputSourceCachePasteboardNames.contains("AppleEnabledInputSourcesPasteboard"))
+        #expect(InputSourceManager.inputSourceCachePasteboardNames.contains("AppleInputSourcesInUIOrderPasteboard"))
+        #expect(!InputSourceManager.inputSourceCachePasteboardNames.contains("AppleKeyboardInputMethodsPasteboard"))
+
+        let nonSelect = InputSourceManager.inputSourceChangedNotificationNames(didSelect: false)
+        let installedIdx = try #require(nonSelect.firstIndex(of: "AppleInstalledInputSourcesChangedNotification"))
+        let enabledHIToolboxIdx = try #require(nonSelect.firstIndex(of: "AppleEnabledInputSourcesChangedNotification"))
+        let enabledTISIdx = try #require(nonSelect.firstIndex(of: "com.apple.Carbon.TISNotifyEnabledKeyboardInputSourcesChanged"))
+        #expect(installedIdx < enabledTISIdx)
+        #expect(enabledHIToolboxIdx < enabledTISIdx)
+        #expect(nonSelect.contains("AppleKeyboardMenuPreferencesChangedNotification"))
+        #expect(nonSelect.contains("AppleKeyboardPreferencesSelectedItemsChangedNotification"))
+        #expect(!nonSelect.contains("com.apple.Carbon.TISNotifySelectedKeyboardInputSourceChanged"))
+
+        let withSelect = InputSourceManager.inputSourceChangedNotificationNames(didSelect: true)
+        let selectedHIToolboxIdx = try #require(withSelect.firstIndex(of: "AppleSelectedInputSourcesChangedNotification"))
+        let selectedTISIdx = try #require(withSelect.firstIndex(of: "com.apple.Carbon.TISNotifySelectedKeyboardInputSourceChanged"))
+        #expect(selectedHIToolboxIdx < selectedTISIdx)
+    }
 }
 

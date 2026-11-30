@@ -178,20 +178,7 @@ final class InputSourceManager: ObservableObject {
         }
     }
 
-    /// Checks whether `com.okeytre.inputmethod.OKeyTre` is actually present in `com.apple.HIToolbox`'s
-    /// `AppleEnabledInputSources` array (ground truth for `TextInputMenuAgent` selectability).
-    nonisolated static func isPresentInAppleEnabledInputSources() -> Bool {
-        CFPreferencesAppSynchronize("com.apple.HIToolbox" as CFString)
-        guard let entries = CFPreferencesCopyAppValue(
-            "AppleEnabledInputSources" as CFString,
-            "com.apple.HIToolbox" as CFString
-        ) as? [[String: Any]] else {
-            return false
-        }
-        return entries.contains { entry in
-            (entry["Bundle ID"] as? String) == okeyTreInputSourceID
-        }
-    }
+    private static var didFinishLaunchingForHelper = false
 
     private nonisolated static func isSourceEnabledPropertyTrue(_ source: TISInputSource) -> Bool {
         guard let ptr = TISGetInputSourceProperty(source, kTISPropertyInputSourceIsEnabled) else {
@@ -200,34 +187,101 @@ final class InputSourceManager: ObservableObject {
         return Unmanaged<CFBoolean>.fromOpaque(ptr).takeUnretainedValue() == kCFBooleanTrue
     }
 
-    /// When macOS's `com.apple.inputsources` (`AppleEnabledThirdPartyInputSources`) already holds
-    /// user consent (`kTISPropertyInputSourceIsEnabled == true`), `TISEnableInputSource` returns
-    /// `noErr` without re-inserting the entry into `com.apple.HIToolbox` -> `AppleEnabledInputSources`
-    /// if it was previously removed, causing `[OKT]` to appear grayed out in the Input Menu.
-    @discardableResult
-    private nonisolated static func syncHIToolboxEnabledEntryIfConsented(_ source: TISInputSource) -> Bool {
-        guard isSourceEnabledPropertyTrue(source) else {
-            return false
+    private static func findEnabledInputSource(filter: CFDictionary) -> TISInputSource? {
+        if let enabled = (TISCreateInputSourceList(filter, false)?.takeRetainedValue() as? [TISInputSource])?.first {
+            return enabled
         }
-        let domain = "com.apple.HIToolbox" as CFString
-        let key = "AppleEnabledInputSources" as CFString
-        CFPreferencesAppSynchronize(domain)
-        var entries = (CFPreferencesCopyAppValue(key, domain) as? [[String: Any]]) ?? []
-        if !entries.contains(where: { ($0["Bundle ID"] as? String) == okeyTreInputSourceID }) {
-            entries.append([
-                "Bundle ID": okeyTreInputSourceID,
-                "InputSourceKind": "Keyboard Input Method",
-            ])
-            CFPreferencesSetAppValue(key, entries as CFArray, domain)
-            CFPreferencesAppSynchronize(domain)
-            NSPasteboard(name: NSPasteboard.Name("AppleEnabledInputSourcesPasteboard")).clearContents()
+        if let candidate = (TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource])?.first,
+           isSourceEnabledPropertyTrue(candidate) {
+            return candidate
         }
-        return true
+        return nil
     }
 
-    /// Registers `/Library/Input Methods/OKeyTre.app` with Carbon TIS, rebuilds the user's
-    /// `com.apple.IntlDataCache.le.kbdx` system input source cache, requests macOS's native
-    /// Input Source enablement (`TISEnableInputSource`), and — once enabled — selects `OKT`.
+    /// Pumps the current RunLoop / AppKit event queue for the full `duration` even before
+    /// `NSApplication.run()` starts (when `RunLoop.current` would otherwise have zero sources and
+    /// return immediately in `0.000s`).
+    static func pumpEventLoop(for duration: TimeInterval) {
+        guard duration > 0 else { return }
+        let keepAliveTimer = Timer(fire: .distantFuture, interval: 86_400, repeats: false) { _ in }
+        RunLoop.current.add(keepAliveTimer, forMode: .default)
+        defer { keepAliveTimer.invalidate() }
+
+        let deadline = Date(timeIntervalSinceNow: duration)
+        if Thread.isMainThread && (didFinishLaunchingForHelper || NSApplication.shared.isRunning) {
+            let app = NSApplication.shared
+            while true {
+                let remaining = deadline.timeIntervalSinceNow
+                if remaining <= 0 { break }
+                if let event = app.nextEvent(
+                    matching: .any,
+                    until: deadline,
+                    inMode: .default,
+                    dequeue: true
+                ) {
+                    app.sendEvent(event)
+                    app.updateWindows()
+                } else if deadline.timeIntervalSinceNow > 0 {
+                    _ = RunLoop.current.run(
+                        mode: .default,
+                        before: min(deadline, Date(timeIntervalSinceNow: 0.02))
+                    )
+                }
+            }
+        } else {
+            while Date() < deadline {
+                _ = RunLoop.current.run(mode: .default, before: deadline)
+            }
+        }
+    }
+
+    /// Returns the elapsed wall-clock uptime (in seconds) of `pid` via `sysctl` (`KERN_PROC_PID`),
+    /// since `NSRunningApplication.launchDate` is `nil` for system agents like `TextInputMenuAgent`.
+    nonisolated static func processUptimeSeconds(pid: pid_t) -> TimeInterval? {
+        guard pid > 0 else { return nil }
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        let status = sysctl(&mib, UInt32(mib.count), &info, &size, nil, 0)
+        guard status == 0, size > 0 else {
+            return nil
+        }
+        let startTime = info.kp_proc.p_starttime
+        guard startTime.tv_sec > 0 else {
+            return nil
+        }
+        let startSeconds = TimeInterval(startTime.tv_sec) + TimeInterval(startTime.tv_usec) / 1_000_000.0
+        return max(0, Date().timeIntervalSince1970 - startSeconds)
+    }
+
+    /// Ensures `/Library/Input Methods/OKeyTre.app` is present in the user's `IntlDataCache` when
+    /// the background `IMKServer` process launches, updating the cache in-place via
+    /// `TISRegisterInputSource` without ever unlinking `com.apple.IntlDataCache*`.
+    static func ensureRegisteredIfInstalled() {
+        let systemInstalledURL = URL(fileURLWithPath: "/Library/Input Methods/OKeyTre.app")
+        guard FileManager.default.fileExists(atPath: systemInstalledURL.path) else {
+            return
+        }
+        let filter: CFDictionary = [
+            kTISPropertyInputSourceID as String: okeyTreInputSourceID,
+        ] as CFDictionary
+        let existing = (TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource]) ?? []
+        guard existing.isEmpty else {
+            return
+        }
+        clearInputSourcePasteboardCaches()
+        invalidateLocalHIToolboxInputSourceState()
+        _ = TISRegisterInputSource(systemInstalledURL as CFURL)
+        invalidateLocalHIToolboxInputSourceState()
+        repopulateSelectableInputSourcesInUIOrderPasteboard()
+        postInputSourceChangedNotifications(didSelect: false)
+    }
+
+    /// Registers `/Library/Input Methods/OKeyTre.app` with Carbon TIS (updating
+    /// `com.apple.IntlDataCache.le.kbdx` in-place via `kIntlFCForceUpdate`), requests macOS's
+    /// native Input Source enablement when not yet consented, ensures the canonical `IMKServer`
+    /// process is running, invalidates stale cross-process HIToolbox enabled-source caches so
+    /// already-running apps keep `ÔKT` clickable, and — when `select` is `true` — activates `ÔKT`.
     @discardableResult
     static func registerAndEnableInputSource(
         bundleURL: URL? = nil,
@@ -237,9 +291,14 @@ final class InputSourceManager: ObservableObject {
     ) -> Bool {
         let app = NSApplication.shared
         _ = app.setActivationPolicy(.accessory)
+        if !app.isRunning && !didFinishLaunchingForHelper {
+            didFinishLaunchingForHelper = true
+            app.finishLaunching()
+            pumpEventLoop(for: 0.05)
+        }
 
         if initialDelay > 0 {
-            _ = RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: initialDelay))
+            pumpEventLoop(for: initialDelay)
         }
 
         let systemInstalledURL = URL(fileURLWithPath: "/Library/Input Methods/OKeyTre.app")
@@ -249,8 +308,13 @@ final class InputSourceManager: ObservableObject {
                 : Bundle.main.bundleURL
         )
 
-        invalidateDiscoveryCaches()
+        clearInputSourcePasteboardCaches()
+        invalidateLocalHIToolboxInputSourceState()
         _ = TISRegisterInputSource(resolvedBundleURL as CFURL)
+        invalidateLocalHIToolboxInputSourceState()
+        repopulateSelectableInputSourcesInUIOrderPasteboard()
+        postInputSourceChangedNotifications(didSelect: false)
+        pumpEventLoop(for: 0.20)
 
         let filter: CFDictionary = [
             kTISPropertyInputSourceID as String: okeyTreInputSourceID,
@@ -258,23 +322,22 @@ final class InputSourceManager: ObservableObject {
 
         var matchedSources = (TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource]) ?? []
         if matchedSources.isEmpty {
-            _ = RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.45))
-            invalidateDiscoveryCaches()
+            pumpEventLoop(for: 0.50)
+            clearInputSourcePasteboardCaches()
+            invalidateLocalHIToolboxInputSourceState()
             _ = TISRegisterInputSource(resolvedBundleURL as CFURL)
+            invalidateLocalHIToolboxInputSourceState()
+            repopulateSelectableInputSourcesInUIOrderPasteboard()
+            postInputSourceChangedNotifications(didSelect: false)
+            pumpEventLoop(for: 0.20)
             matchedSources = (TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource]) ?? []
         }
-        guard let primarySource = matchedSources.first else {
+        guard !matchedSources.isEmpty else {
             return false
         }
 
-        postInstalledInputSourcesNotifications()
-        _ = RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.15))
-
-        // Always call `TISEnableInputSource` whenever `kTISPropertyInputSourceIsEnabled` is false,
-        // even if `AppleEnabledInputSources` still contains an entry from a previous install:
-        // upgrading an ad-hoc signed bundle changes its CDHash and resets TIS third-party consent,
-        // hiding `[ÔKT]` from the Input Menu until `TISEnableInputSource` re-enables it.
-        if !syncHIToolboxEnabledEntryIfConsented(primarySource) {
+        var enabledSource = findEnabledInputSource(filter: filter)
+        if enabledSource == nil {
             // On macOS 15+/26+, `System Settings` silently drops CoreServicesUIAgent's Input Source
             // consent sheet if `System Settings` is already open (`aevt,rapp` vs `aevt,oapp`).
             closeRunningSystemSettingsForCleanConsentPrompt()
@@ -282,45 +345,66 @@ final class InputSourceManager: ObservableObject {
             for source in matchedSources {
                 _ = TISEnableInputSource(source)
             }
-            _ = syncHIToolboxEnabledEntryIfConsented(primarySource)
+            repopulateSelectableInputSourcesInUIOrderPasteboard()
+            postInputSourceChangedNotifications(didSelect: false)
+            pumpEventLoop(for: 0.25)
+            enabledSource = findEnabledInputSource(filter: filter)
         }
 
-        func refreshEnabledSource() -> TISInputSource? {
-            guard let refreshed = (TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource])?.first else {
-                return nil
-            }
-            if syncHIToolboxEnabledEntryIfConsented(refreshed), isPresentInAppleEnabledInputSources() {
-                return refreshed
-            }
-            return nil
-        }
-
-        var enabledSource = refreshEnabledSource()
         if enabledSource == nil && waitForUserApprovalTimeout > 0 {
             let deadline = Date(timeIntervalSinceNow: waitForUserApprovalTimeout)
             while enabledSource == nil && Date() < deadline {
-                _ = RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.25))
-                enabledSource = refreshEnabledSource()
+                pumpEventLoop(for: 0.25)
+                invalidateLocalHIToolboxInputSourceState()
+                enabledSource = findEnabledInputSource(filter: filter)
             }
         }
 
-        if let enabledSource {
-            NSPasteboard(name: NSPasteboard.Name("AppleInputSourcesInUIOrderPasteboard")).clearContents()
-            CFPreferencesAppSynchronize("com.apple.HIToolbox" as CFString)
-            postInputSourceChangedNotifications(didSelect: false)
-            _ = RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.15))
+        guard let enabledSource else {
+            return false
+        }
 
-            if select {
-                selectInputSourceReliably(enabledSource)
+        // Launch the canonical background `IMKServer` process before notifying running apps and
+        // `TextInputMenuAgent` so its Mach connection port is ready immediately.
+        ensureServerProcessRunning(bundleURL: resolvedBundleURL)
+
+        clearInputSourcePasteboardCaches()
+        invalidateLocalHIToolboxInputSourceState()
+        CFPreferencesAppSynchronize("com.apple.HIToolbox" as CFString)
+        CFPreferencesAppSynchronize("com.apple.inputsources" as CFString)
+        repopulateSelectableInputSourcesInUIOrderPasteboard()
+        postInputSourceChangedNotifications(didSelect: false)
+        pumpEventLoop(for: 0.25)
+
+        if refreshMenuAgentIfSafe() {
+            pumpEventLoop(for: 0.50)
+            repopulateSelectableInputSourcesInUIOrderPasteboard()
+            postInputSourceChangedNotifications(didSelect: false)
+            pumpEventLoop(for: 0.15)
+        }
+
+        if select {
+            invalidateLocalHIToolboxInputSourceState()
+            let refreshedSource = findEnabledInputSource(filter: filter) ?? enabledSource
+            selectInputSourceReliably(refreshedSource)
+            CFPreferencesAppSynchronize("com.apple.HIToolbox" as CFString)
+            postInputSourceChangedNotifications(didSelect: true)
+            pumpEventLoop(for: 0.45)
+
+            if !isCurrentlySelectedInTIS() {
+                invalidateLocalHIToolboxInputSourceState()
+                repopulateSelectableInputSourcesInUIOrderPasteboard()
+                postInputSourceChangedNotifications(didSelect: false)
+                pumpEventLoop(for: 0.10)
+                let retrySource = findEnabledInputSource(filter: filter) ?? refreshedSource
+                selectInputSourceReliably(retrySource)
                 CFPreferencesAppSynchronize("com.apple.HIToolbox" as CFString)
                 postInputSourceChangedNotifications(didSelect: true)
+                pumpEventLoop(for: 0.25)
             }
-            refreshMenuAgents()
-        } else {
-            refreshMenuAgents()
         }
 
-        return enabledSource != nil
+        return true
     }
 
     static func runInputSourceRegistrationHelperAndExit(
@@ -329,50 +413,110 @@ final class InputSourceManager: ObservableObject {
     ) -> Never {
         let ok = registerAndEnableInputSource(
             select: select,
-            initialDelay: postinstallDelay ? 0.65 : 0,
+            initialDelay: postinstallDelay ? 1.50 : 0,
             waitForUserApprovalTimeout: select ? 60.0 : 2.0
         )
-        _ = RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.30))
+        pumpEventLoop(for: 0.25)
         CFPreferencesAppSynchronize("com.apple.HIToolbox" as CFString)
         Darwin._exit(ok ? 0 : 1)
     }
 
-    private static func selectInputSourceReliably(_ source: TISInputSource) {
-        let previousFrontApp = NSWorkspace.shared.frontmostApplication
-        _ = TISSelectInputSource(source)
-        _ = RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.15))
-        if isCurrentlySelectedInTIS() {
+    private static func hasOtherRunningOKeyTreInstance() -> Bool {
+        let myPID = ProcessInfo.processInfo.processIdentifier
+        return NSRunningApplication.runningApplications(withBundleIdentifier: okeyTreInputSourceID)
+            .contains { !$0.isTerminated && $0.processIdentifier != myPID }
+    }
+
+    /// Ensures the canonical background `IMKServer` instance of `OKeyTre.app` (separate from this
+    /// short-lived CLI registration helper) is running before `TISSelectInputSource` connects to it.
+    private static func ensureServerProcessRunning(bundleURL: URL) {
+        guard !ProcessInfo.isAutomatedEnvironment,
+              FileManager.default.fileExists(atPath: bundleURL.path) else {
+            return
+        }
+        if hasOtherRunningOKeyTreInstance() {
             return
         }
 
-        // If the frontmost app was launched before `/Library/Input Methods/OKeyTre.app` existed,
-        // delegating selection via `AmKeyFocusProcess() == 0` falls back to U.S.; briefly focus an
-        // invisible 1x1 `NSTextView` in this fresh process so `TSM` commits `OKT` directly.
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = false
+        config.addsToRecentItems = false
+        config.createsNewApplicationInstance = true
+
+        var didComplete = false
+        NSWorkspace.shared.openApplication(at: bundleURL, configuration: config) { _, _ in
+            DispatchQueue.main.async {
+                didComplete = true
+            }
+        }
+
+        let launchDeadline = Date(timeIntervalSinceNow: 2.0)
+        while !didComplete && !hasOtherRunningOKeyTreInstance() && Date() < launchDeadline {
+            pumpEventLoop(for: 0.05)
+        }
+
+        if !hasOtherRunningOKeyTreInstance() {
+            let openProcess = Process()
+            openProcess.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+            openProcess.arguments = ["-n", "-g", "-a", bundleURL.path]
+            try? openProcess.run()
+            openProcess.waitUntilExit()
+        }
+
+        // Give the background `OKeyTre` process a moment to register its `IMKServer` Mach port.
+        pumpEventLoop(for: 0.35)
+    }
+
+    private static func selectInputSourceReliably(_ source: TISInputSource) {
+        let app = NSApplication.shared
+        if app.isActive {
+            _ = TISSelectInputSource(source)
+            pumpEventLoop(for: 0.25)
+            if isCurrentlySelectedInTIS() {
+                return
+            }
+        }
+
+        // `TSMSetInputSourceSelected` from a non-key-focus process delegates asynchronously to the
+        // frontmost app (`SendInputSourceSelectedMessageToKeyFocusTSM`), which ignores newly
+        // upgraded input methods until switched away/back. Focusing an offscreen 1x1 `.titled`
+        // `NSTextView` makes this helper the key-focus TSM process so `TSM` commits `ÔKT` directly
+        // without flashing a Dock icon.
+        let previousFrontApp = NSWorkspace.shared.frontmostApplication
         let window = NSWindow(
             contentRect: NSRect(x: -10_000, y: -10_000, width: 1, height: 1),
-            styleMask: [.borderless],
+            styleMask: [.titled],
             backing: .buffered,
             defer: false
         )
         window.alphaValue = 0
+        window.isReleasedWhenClosed = false
         window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: 1, height: 1))
         window.contentView = textView
 
-        _ = NSApplication.shared.setActivationPolicy(.regular)
-        NSApplication.shared.activate(ignoringOtherApps: true)
+        app.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(textView)
-        _ = RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.12))
+        pumpEventLoop(for: 0.25)
+
+        if !app.isActive || !window.isKeyWindow {
+            _ = app.setActivationPolicy(.regular)
+            app.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            window.makeFirstResponder(textView)
+            pumpEventLoop(for: 0.25)
+        }
 
         _ = TISSelectInputSource(source)
-        _ = RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.15))
+        pumpEventLoop(for: 0.30)
 
         window.orderOut(nil)
-        _ = NSApplication.shared.setActivationPolicy(.accessory)
+        _ = app.setActivationPolicy(.accessory)
         if let previousFrontApp,
            previousFrontApp.processIdentifier != ProcessInfo.processInfo.processIdentifier {
             previousFrontApp.activate()
+            pumpEventLoop(for: 0.15)
         }
     }
 
@@ -405,39 +549,77 @@ final class InputSourceManager: ObservableObject {
                     .contains { !$0.isTerminated }
             }
             if !stillOpen { break }
-            _ = RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.05))
+            pumpEventLoop(for: 0.05)
         }
     }
 
-    private nonisolated static func invalidateDiscoveryCaches() {
-        // Delete stale `$DARWIN_USER_CACHE_DIR/com.apple.IntlDataCache*` files so `HIToolbox`'s
-        // `TISFileInterrogator` immediately rescans `/Library/Input Methods` without requiring logout.
-        var cacheDirBuf = [CChar](repeating: 0, count: Int(PATH_MAX))
-        if confstr(_CS_DARWIN_USER_CACHE_DIR, &cacheDirBuf, cacheDirBuf.count) > 0 {
-            let cacheDir = String(cString: cacheDirBuf)
-            let fm = FileManager.default
-            if let items = try? fm.contentsOfDirectory(atPath: cacheDir) {
-                for item in items where item.hasPrefix("com.apple.IntlDataCache") {
-                    try? fm.removeItem(atPath: (cacheDir as NSString).appendingPathComponent(item))
-                }
-            }
-        }
+    /// HIToolbox pasteboard caches that mirror installed mtimes, enabled input source descriptors,
+    /// and selectable UI order across processes. Never include `AppleKeyboardInputMethodsPasteboard`
+    /// (which tracks active IMK sessions) and never delete `$DARWIN_USER_CACHE_DIR/com.apple.IntlDataCache*`
+    /// — unlinking those files causes sandboxed user daemons (which cannot read `/Library/Input Methods`)
+    /// to recreate the cache without third-party input methods, hiding `ÔKT` until logout.
+    nonisolated static let inputSourceCachePasteboardNames: [String] = [
+        "AppleIntlFileCacheModificationDatePasteboard",
+        "AppleEnabledInputSourcesPasteboard",
+        "AppleInputSourcesInUIOrderPasteboard",
+    ]
 
-        let pasteboardNames = [
-            "AppleIntlFileCacheModificationDatePasteboard",
-            "AppleInputSourcesInUIOrderPasteboard",
+    /// Ordered distributed notifications required to refresh both HIToolbox and AppKit across
+    /// already-running apps:
+    /// 1. `AppleInstalledInputSourcesChangedNotification` (`'isin'`) & `AppleEnabledInputSourcesChangedNotification`
+    ///    (`'isen'`) MUST arrive before `kTISNotifyEnabledKeyboardInputSourcesChanged` (`'iekc'`) so
+    ///    each app's HIToolbox sets its enabled-cache invalidation flag (`islInvalidateEnabledInputSourceState`)
+    ///    before AppKit's `__NSEnabledInputSourcesChangedNotification` recomputes allowed sources
+    ///    and sends `SendRestrictEnabledInputSourcesMessageToUIServer` to `TextInputMenuAgent`.
+    /// 2. `AppleKeyboardMenuPreferencesChangedNotification` (`'kbdm'`) and
+    ///    `AppleKeyboardPreferencesSelectedItemsChangedNotification` (`'kslc'`) refresh menu state
+    ///    and active TSM document input method bindings.
+    nonisolated static func inputSourceChangedNotificationNames(didSelect: Bool) -> [String] {
+        var names: [String] = [
+            "AppleInstalledInputSourcesChangedNotification",
+            "com.apple.Carbon.TISNotifyInstalledInputSourcesChanged",
+            "AppleEnabledInputSourcesChangedNotification",
         ]
-        for name in pasteboardNames {
+        if didSelect {
+            names.append("AppleSelectedInputMethodPasteboardInvalidNotification")
+            names.append("AppleSelectedInputSourcesChangedNotification")
+        }
+        names.append("AppleKeyboardMenuPreferencesChangedNotification")
+        names.append(kTISNotifyEnabledKeyboardInputSourcesChanged as String)
+        names.append("AppleKeyboardPreferencesSelectedItemsChangedNotification")
+        if didSelect {
+            names.append(kTISNotifySelectedKeyboardInputSourceChanged as String)
+        }
+        return names
+    }
+
+    private nonisolated static func clearInputSourcePasteboardCaches() {
+        for name in inputSourceCachePasteboardNames {
             NSPasteboard(name: NSPasteboard.Name(name)).clearContents()
         }
     }
 
-    private nonisolated static func postInstalledInputSourcesNotifications() {
+    private nonisolated static func invalidateLocalHIToolboxInputSourceState() {
+        let rtldDefault = UnsafeMutableRawPointer(bitPattern: -2)
+        if let sym = dlsym(rtldDefault, "_InvalidateAllInputSourceState") {
+            typealias InvalidateFn = @convention(c) () -> Void
+            let fn = unsafeBitCast(sym, to: InvalidateFn.self)
+            fn()
+        }
+    }
+
+    private nonisolated static func repopulateSelectableInputSourcesInUIOrderPasteboard() {
+        let rtldDefault = UnsafeMutableRawPointer(bitPattern: -2)
+        if let sym = dlsym(rtldDefault, "_TSMCopySelectableInputSourcesInUIOrder") {
+            typealias CopyUIOrderFn = @convention(c) () -> Unmanaged<CFArray>?
+            let fn = unsafeBitCast(sym, to: CopyUIOrderFn.self)
+            _ = fn()?.takeRetainedValue()
+        }
+    }
+
+    private nonisolated static func postInputSourceChangedNotifications(didSelect: Bool) {
         let center = CFNotificationCenterGetDistributedCenter()
-        for name in [
-            "com.apple.Carbon.TISNotifyInstalledInputSourcesChanged",
-            "AppleInstalledInputSourcesChangedNotification",
-        ] {
+        for name in inputSourceChangedNotificationNames(didSelect: didSelect) {
             CFNotificationCenterPostNotification(
                 center,
                 CFNotificationName(name as CFString),
@@ -448,33 +630,20 @@ final class InputSourceManager: ObservableObject {
         }
     }
 
-    private nonisolated static func postInputSourceChangedNotifications(didSelect: Bool) {
-        let center = CFNotificationCenterGetDistributedCenter()
-        postInstalledInputSourcesNotifications()
-        CFNotificationCenterPostNotification(
-            center,
-            CFNotificationName(kTISNotifyEnabledKeyboardInputSourcesChanged),
-            nil,
-            nil,
-            true
-        )
-        if didSelect {
-            CFNotificationCenterPostNotification(
-                center,
-                CFNotificationName(kTISNotifySelectedKeyboardInputSourceChanged),
-                nil,
-                nil,
-                true
-            )
-        }
-    }
-
-    private static func refreshMenuAgents() {
-        for id in ["com.apple.TextInputMenuAgent", "com.apple.TextInputSwitcher"] {
-            for running in NSRunningApplication.runningApplications(withBundleIdentifier: id)
-            where !running.isTerminated {
-                _ = running.forceTerminate()
+    /// Restarts `TextInputMenuAgent` at most once when its uptime exceeds `launchd`'s 10-second
+    /// `ThrottleInterval`, ensuring the menu bar reloads updated bundle metadata without triggering
+    /// a 10-second menu bar disappearance.
+    @discardableResult
+    private static func refreshMenuAgentIfSafe() -> Bool {
+        var restartedAny = false
+        for running in NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.TextInputMenuAgent")
+        where !running.isTerminated {
+            if let uptime = processUptimeSeconds(pid: running.processIdentifier), uptime > 11.0 {
+                if running.forceTerminate() {
+                    restartedAny = true
+                }
             }
         }
+        return restartedAny
     }
 }
