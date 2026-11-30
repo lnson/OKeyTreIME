@@ -9,18 +9,20 @@
 #include <commctrl.h>
 #include <shellapi.h>
 
+#include <algorithm>
 #include <cwchar>
 #include <iterator>
+#include <vector>
 
 #include "absl/base/no_destructor.h"
-#include "absl/container/flat_hash_map.h"
 
 namespace okeytre::win {
 
 namespace {
 
-struct SpecialLayoutInfo {
+struct SpecialLayoutEntry {
   std::wstring layout_text;
+  uint16_t special_id = 0;
   LANGID lang_id = 0;
 };
 
@@ -28,73 +30,83 @@ struct SpecialLayoutInfo {
 // `(HIWORD(hkl) & 0xF000) == 0xF000`) to its underlying KLID language and name.
 // This detects IME/keyboard variants such as Windows built-in Vietnamese Telex
 // (`0001042a`) or VNI (`0002042a`) even when installed under `en-US` (`0409`).
-const absl::flat_hash_map<uint16_t, SpecialLayoutInfo>& GetSpecialLayoutMap() {
-  static const absl::NoDestructor<
-      absl::flat_hash_map<uint16_t, SpecialLayoutInfo>>
-      kMap([]() {
-        absl::flat_hash_map<uint16_t, SpecialLayoutInfo> table;
-        HKEY layouts_key = nullptr;
-        if (RegOpenKeyExW(
-                HKEY_LOCAL_MACHINE,
-                L"SYSTEM\\CurrentControlSet\\Control\\Keyboard Layouts", 0,
-                KEY_READ, &layouts_key) != ERROR_SUCCESS ||
-            layouts_key == nullptr) {
-          return table;
+const std::vector<SpecialLayoutEntry>& GetSpecialLayoutTable() {
+  static const absl::NoDestructor<std::vector<SpecialLayoutEntry>> kTable([]() {
+    std::vector<SpecialLayoutEntry> table;
+    HKEY layouts_key = nullptr;
+    if (RegOpenKeyExW(
+            HKEY_LOCAL_MACHINE,
+            L"SYSTEM\\CurrentControlSet\\Control\\Keyboard Layouts", 0,
+            KEY_READ, &layouts_key) != ERROR_SUCCESS ||
+        layouts_key == nullptr) {
+      return table;
+    }
+
+    wchar_t subkey_name[32] = {};
+    for (DWORD index = 0;; ++index) {
+      DWORD name_len = static_cast<DWORD>(std::size(subkey_name));
+      if (RegEnumKeyExW(layouts_key, index, subkey_name, &name_len, nullptr,
+                        nullptr, nullptr, nullptr) != ERROR_SUCCESS) {
+        break;
+      }
+      wchar_t* end_ptr = nullptr;
+      const unsigned long klid_val = wcstoul(subkey_name, &end_ptr, 16);
+      if (end_ptr == subkey_name) {
+        continue;
+      }
+
+      HKEY subkey = nullptr;
+      if (RegOpenKeyExW(layouts_key, subkey_name, 0, KEY_READ, &subkey) !=
+              ERROR_SUCCESS ||
+          subkey == nullptr) {
+        continue;
+      }
+
+      wchar_t layout_id_buf[16] = {};
+      DWORD id_bytes = sizeof(layout_id_buf);
+      DWORD type = 0;
+      if (RegQueryValueExW(subkey, L"Layout Id", nullptr, &type,
+                           reinterpret_cast<LPBYTE>(layout_id_buf),
+                           &id_bytes) == ERROR_SUCCESS &&
+          (type == REG_SZ || type == REG_EXPAND_SZ)) {
+        wchar_t* id_end = nullptr;
+        const unsigned long special_id = wcstoul(layout_id_buf, &id_end, 16);
+        if (id_end != layout_id_buf) {
+          SpecialLayoutEntry entry;
+          entry.special_id = static_cast<uint16_t>(special_id & 0x0FFFu);
+          entry.lang_id = static_cast<LANGID>(klid_val & 0xFFFFu);
+
+          wchar_t text_buf[128] = {};
+          DWORD text_bytes = sizeof(text_buf);
+          DWORD text_type = 0;
+          if (RegQueryValueExW(subkey, L"Layout Text", nullptr, &text_type,
+                               reinterpret_cast<LPBYTE>(text_buf),
+                               &text_bytes) == ERROR_SUCCESS &&
+              (text_type == REG_SZ || text_type == REG_EXPAND_SZ)) {
+            entry.layout_text.assign(text_buf);
+          }
+          table.push_back(std::move(entry));
         }
+      }
+      RegCloseKey(subkey);
+    }
+    RegCloseKey(layouts_key);
 
-        wchar_t subkey_name[32] = {};
-        for (DWORD index = 0;; ++index) {
-          DWORD name_len = static_cast<DWORD>(std::size(subkey_name));
-          if (RegEnumKeyExW(layouts_key, index, subkey_name, &name_len, nullptr,
-                            nullptr, nullptr, nullptr) != ERROR_SUCCESS) {
-            break;
-          }
-          wchar_t* end_ptr = nullptr;
-          const unsigned long klid_val = wcstoul(subkey_name, &end_ptr, 16);
-          if (end_ptr == subkey_name) {
-            continue;
-          }
-
-          HKEY subkey = nullptr;
-          if (RegOpenKeyExW(layouts_key, subkey_name, 0, KEY_READ, &subkey) !=
-                  ERROR_SUCCESS ||
-              subkey == nullptr) {
-            continue;
-          }
-
-          wchar_t layout_id_buf[16] = {};
-          DWORD id_bytes = sizeof(layout_id_buf);
-          DWORD type = 0;
-          if (RegQueryValueExW(subkey, L"Layout Id", nullptr, &type,
-                               reinterpret_cast<LPBYTE>(layout_id_buf),
-                               &id_bytes) == ERROR_SUCCESS &&
-              (type == REG_SZ || type == REG_EXPAND_SZ)) {
-            wchar_t* id_end = nullptr;
-            const unsigned long special_id =
-                wcstoul(layout_id_buf, &id_end, 16);
-            if (id_end != layout_id_buf) {
-              SpecialLayoutInfo info;
-              info.lang_id = static_cast<LANGID>(klid_val & 0xFFFFu);
-
-              wchar_t text_buf[128] = {};
-              DWORD text_bytes = sizeof(text_buf);
-              DWORD text_type = 0;
-              if (RegQueryValueExW(subkey, L"Layout Text", nullptr, &text_type,
-                                   reinterpret_cast<LPBYTE>(text_buf),
-                                   &text_bytes) == ERROR_SUCCESS &&
-                  (text_type == REG_SZ || text_type == REG_EXPAND_SZ)) {
-                info.layout_text.assign(text_buf);
-              }
-              table.try_emplace(static_cast<uint16_t>(special_id & 0x0FFFu),
-                                std::move(info));
-            }
-          }
-          RegCloseKey(subkey);
-        }
-        RegCloseKey(layouts_key);
-        return table;
-      }());
-  return *kMap;
+    std::stable_sort(table.begin(), table.end(),
+                     [](const SpecialLayoutEntry& a,
+                        const SpecialLayoutEntry& b) {
+                       return a.special_id < b.special_id;
+                     });
+    table.erase(std::unique(table.begin(), table.end(),
+                            [](const SpecialLayoutEntry& a,
+                               const SpecialLayoutEntry& b) {
+                              return a.special_id == b.special_id;
+                            }),
+                table.end());
+    table.shrink_to_fit();
+    return table;
+  }());
+  return *kTable;
 }
 
 HKL GetActiveKeyboardLayout() noexcept {
@@ -117,14 +129,18 @@ LANGID ResolveLayoutLangId(HKL hkl, const std::wstring** out_special_text) {
 
   if ((device_id & 0xF000u) != 0xF000u) return static_cast<LANGID>(device_id);
 
-  const absl::flat_hash_map<uint16_t, SpecialLayoutInfo>& special_map =
-      GetSpecialLayoutMap();
-  const auto it = special_map.find(static_cast<uint16_t>(device_id & 0x0FFFu));
-  if (it != special_map.end()) {
-    if (out_special_text != nullptr && !it->second.layout_text.empty()) {
-      *out_special_text = &it->second.layout_text;
+  const uint16_t target_id = static_cast<uint16_t>(device_id & 0x0FFFu);
+  const std::vector<SpecialLayoutEntry>& table = GetSpecialLayoutTable();
+  const auto it = std::lower_bound(
+      table.begin(), table.end(), target_id,
+      [](const SpecialLayoutEntry& entry, uint16_t id) {
+        return entry.special_id < id;
+      });
+  if (it != table.end() && it->special_id == target_id) {
+    if (out_special_text != nullptr && !it->layout_text.empty()) {
+      *out_special_text = &it->layout_text;
     }
-    return it->second.lang_id;
+    return it->lang_id;
   }
   return input_lang;
 }

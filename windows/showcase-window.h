@@ -7,7 +7,6 @@
 #include <windows.h>
 
 #include <cstdint>
-#include <functional>
 #include <string>
 #include <vector>
 
@@ -26,10 +25,12 @@ struct ShowcaseViewModel {
   bool is_english_keyboard = true;
 };
 
-struct ShowcaseCallbacks {
-  std::function<void(AppLanguage)> on_select_language;
-  std::function<void(InputStyle)> on_select_style;
-  std::function<void()> on_switch_to_us;
+class ShowcaseDelegate {
+ public:
+  virtual ~ShowcaseDelegate() = default;
+  virtual void OnShowcaseSelectLanguage(AppLanguage language) = 0;
+  virtual void OnShowcaseSelectStyle(InputStyle style) = 0;
+  virtual void OnShowcaseSwitchToUs() = 0;
 };
 
 // Native Win32 + GDI+ Feature Showcase window mirroring macOS `ShowcaseView`
@@ -37,7 +38,7 @@ struct ShowcaseCallbacks {
 // typing box, Telex/VNI/VIQR segmented selector, and Get Started action).
 class ShowcaseWindow {
  public:
-  explicit ShowcaseWindow(ShowcaseCallbacks callbacks);
+  explicit ShowcaseWindow(ShowcaseDelegate& delegate);
   ~ShowcaseWindow();
 
   ShowcaseWindow(const ShowcaseWindow&) = delete;
@@ -86,7 +87,7 @@ class ShowcaseWindow {
   void ShowLanguageMenu();
   std::wstring ResolveWindowTitle() const;
 
-  ShowcaseCallbacks callbacks_;
+  ShowcaseDelegate& delegate_;
   ShowcaseViewModel model_;
   std::vector<HitRegion> hit_regions_;
 

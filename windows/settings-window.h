@@ -7,7 +7,6 @@
 #include <windows.h>
 
 #include <cstdint>
-#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -46,27 +45,29 @@ struct SettingsViewModel {
   bool ngh_to_ng = false;
 };
 
-struct SettingsCallbacks {
-  std::function<void(AppLanguage)> on_select_language;
-  std::function<void(InputStyle)> on_select_style;
-  std::function<void(bool)> on_set_launch_at_login;
-  std::function<void(bool)> on_set_auto_check_updates;
-  std::function<void()> on_check_updates_now;
-  std::function<void()> on_download_update;
-  std::function<void()> on_open_releases_page;
-  std::function<void(bool)> on_set_modern_tone;
-  std::function<void(bool)> on_set_restore_invalid;
-  std::function<void(bool)> on_set_uo_horn;
-  std::function<void(bool)> on_set_ng_to_ngh;
-  std::function<void(bool)> on_set_ngh_to_ng;
-  std::function<void(int32_t)> on_set_max_buffer_size;
+class SettingsDelegate {
+ public:
+  virtual ~SettingsDelegate() = default;
+  virtual void OnSettingsSelectLanguage(AppLanguage language) = 0;
+  virtual void OnSettingsSelectStyle(InputStyle style) = 0;
+  virtual void OnSettingsSetLaunchAtLogin(bool enabled) = 0;
+  virtual void OnSettingsSetAutoCheckUpdates(bool enabled) = 0;
+  virtual void OnSettingsCheckUpdatesNow() = 0;
+  virtual void OnSettingsDownloadUpdate() = 0;
+  virtual void OnSettingsOpenReleasesPage() = 0;
+  virtual void OnSettingsSetModernTone(bool enabled) = 0;
+  virtual void OnSettingsSetRestoreInvalid(bool enabled) = 0;
+  virtual void OnSettingsSetUoHorn(bool enabled) = 0;
+  virtual void OnSettingsSetNgToNgh(bool enabled) = 0;
+  virtual void OnSettingsSetNghToNg(bool enabled) = 0;
+  virtual void OnSettingsSetMaxBufferSize(int32_t size) = 0;
 };
 
 // Native Win32 + GDI+ Windows 11 Fluent Settings window mirroring macOS
 // `ContentView` (sidebar navigation + General / Tones & Spelling / Advanced).
 class SettingsWindow {
  public:
-  explicit SettingsWindow(SettingsCallbacks callbacks);
+  explicit SettingsWindow(SettingsDelegate& delegate);
   ~SettingsWindow();
 
   SettingsWindow(const SettingsWindow&) = delete;
@@ -124,7 +125,7 @@ class SettingsWindow {
   void ShowLanguageMenu();
   void ShowStyleMenu();
 
-  SettingsCallbacks callbacks_;
+  SettingsDelegate& delegate_;
   SettingsViewModel model_;
   std::vector<HitRegion> hit_regions_;
 

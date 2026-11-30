@@ -39,8 +39,8 @@ UINT GetSystemTrayDpi(HWND hwnd) {
 
 }  // namespace
 
-TrayIcon::TrayIcon(HWND owner_hwnd, UINT callback_msg, TrayCallbacks callbacks)
-    : callbacks_(std::move(callbacks)),
+TrayIcon::TrayIcon(HWND owner_hwnd, UINT callback_msg, TrayDelegate& delegate)
+    : delegate_(delegate),
       owner_hwnd_(owner_hwnd),
       callback_msg_(callback_msg) {}
 
@@ -153,9 +153,7 @@ void TrayIcon::HandleTrayMessage(WPARAM /*wparam*/, LPARAM lparam) {
       ShowContextMenu();
       break;
     case WM_LBUTTONDBLCLK:
-      if (callbacks_.on_open_settings) {
-        callbacks_.on_open_settings();
-      }
+      delegate_.OnTrayOpenSettings();
       break;
     default:
       break;
@@ -283,63 +281,49 @@ void TrayIcon::ShowContextMenu() {
 
   switch (cmd) {
     case kCmdDownloadUpdate:
-      if (callbacks_.on_download_update) callbacks_.on_download_update();
+      delegate_.OnTrayDownloadUpdate();
       break;
     case kCmdSkipUpdate:
-      if (callbacks_.on_skip_update) callbacks_.on_skip_update();
+      delegate_.OnTraySkipUpdate();
       break;
     case kCmdSwitchToUs:
-      if (callbacks_.on_switch_to_us) callbacks_.on_switch_to_us();
+      delegate_.OnTraySwitchToUs();
       break;
     case kCmdStyleOff:
-      if (callbacks_.on_select_style)
-        callbacks_.on_select_style(InputStyle::kOff);
+      delegate_.OnTraySelectStyle(InputStyle::kOff);
       break;
     case kCmdStyleTelex:
-      if (callbacks_.on_select_style)
-        callbacks_.on_select_style(InputStyle::kTelex);
+      delegate_.OnTraySelectStyle(InputStyle::kTelex);
       break;
     case kCmdStyleVni:
-      if (callbacks_.on_select_style)
-        callbacks_.on_select_style(InputStyle::kVNI);
+      delegate_.OnTraySelectStyle(InputStyle::kVNI);
       break;
     case kCmdStyleViqr:
-      if (callbacks_.on_select_style)
-        callbacks_.on_select_style(InputStyle::kVIQR);
+      delegate_.OnTraySelectStyle(InputStyle::kVIQR);
       break;
     case kCmdToggleRestoreInvalid:
-      if (callbacks_.on_toggle_restore_invalid) {
-        callbacks_.on_toggle_restore_invalid();
-      }
+      delegate_.OnTrayToggleRestoreInvalid();
       break;
     case kCmdToggleLaunchAtLogin:
-      if (callbacks_.on_toggle_launch_at_login) {
-        callbacks_.on_toggle_launch_at_login();
-      }
+      delegate_.OnTrayToggleLaunchAtLogin();
       break;
     case kCmdLangSystem:
-      if (callbacks_.on_select_language) {
-        callbacks_.on_select_language(AppLanguage::kSystem);
-      }
+      delegate_.OnTraySelectLanguage(AppLanguage::kSystem);
       break;
     case kCmdLangVietnamese:
-      if (callbacks_.on_select_language) {
-        callbacks_.on_select_language(AppLanguage::kVietnamese);
-      }
+      delegate_.OnTraySelectLanguage(AppLanguage::kVietnamese);
       break;
     case kCmdLangEnglish:
-      if (callbacks_.on_select_language) {
-        callbacks_.on_select_language(AppLanguage::kEnglish);
-      }
+      delegate_.OnTraySelectLanguage(AppLanguage::kEnglish);
       break;
     case kCmdShowcase:
-      if (callbacks_.on_open_showcase) callbacks_.on_open_showcase();
+      delegate_.OnTrayOpenShowcase();
       break;
     case kCmdSettings:
-      if (callbacks_.on_open_settings) callbacks_.on_open_settings();
+      delegate_.OnTrayOpenSettings();
       break;
     case kCmdQuit:
-      if (callbacks_.on_quit) callbacks_.on_quit();
+      delegate_.OnTrayQuit();
       break;
     default:
       break;

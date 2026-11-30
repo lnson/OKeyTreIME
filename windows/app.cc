@@ -4,14 +4,12 @@
 #include "windows/app.h"
 
 #include <commctrl.h>
-#include <objidl.h>
-
-#include <gdiplus.h>
 
 #include "okeytre-engine.h"
 #include "windows/app-version.h"
 #include "windows/localization.h"
 #include "windows/resources/resource.h"
+#include "windows/ui-theme.h"
 
 namespace okeytre::win {
 
@@ -152,102 +150,118 @@ void App::WireSubsystems() {
     }
   });
 
-  TrayCallbacks tray_cbs;
-  tray_cbs.on_select_style = [this](InputStyle style) {
-    ime_controller_->SetInputStyle(style);
-  };
-  tray_cbs.on_toggle_restore_invalid = [this]() {
-    ime_controller_->SetRestoreInvalidWords(
-        !ime_controller_->restore_invalid_words());
-  };
-  tray_cbs.on_toggle_launch_at_login = [this]() {
-    launch_at_login_->SetEnabled(!launch_at_login_->IsEnabled());
-    RefreshAllUI();
-  };
-  tray_cbs.on_select_language = [this](AppLanguage lang) {
-    settings_->SetAppLanguage(lang);
-    input_source_manager_->Refresh(lang);
-    RefreshAllUI();
-  };
-  tray_cbs.on_switch_to_us = [this]() {
-    input_source_manager_->SwitchToEnglishKeyboard(settings_->GetAppLanguage());
-  };
-  tray_cbs.on_download_update = [this]() {
-    update_manager_->OpenReleasePage();
-  };
-  tray_cbs.on_skip_update = [this]() {
-    if (const auto rel = update_manager_->visible_available_release();
-        rel.has_value()) {
-      update_manager_->SkipRelease(*rel);
-    }
-  };
-  tray_cbs.on_open_showcase = [this]() {
-    ShowShowcase(ShowcaseMode::kFirstInstall);
-  };
-  tray_cbs.on_open_settings = [this]() { ShowSettings(); };
-  tray_cbs.on_quit = [this]() { PostQuitMessage(0); };
-
   tray_icon_ = std::make_unique<TrayIcon>(hidden_hwnd_, kMsgTrayCallback,
-                                          std::move(tray_cbs));
+                                          static_cast<TrayDelegate&>(*this));
+  settings_window_ =
+      std::make_unique<SettingsWindow>(static_cast<SettingsDelegate&>(*this));
+  showcase_window_ =
+      std::make_unique<ShowcaseWindow>(static_cast<ShowcaseDelegate&>(*this));
+}
 
-  SettingsCallbacks settings_cbs;
-  settings_cbs.on_select_language = [this](AppLanguage lang) {
-    settings_->SetAppLanguage(lang);
-    input_source_manager_->Refresh(lang);
-    RefreshAllUI();
-  };
-  settings_cbs.on_select_style = [this](InputStyle style) {
-    ime_controller_->SetInputStyle(style);
-  };
-  settings_cbs.on_set_launch_at_login = [this](bool enabled) {
-    launch_at_login_->SetEnabled(enabled);
-    RefreshAllUI();
-  };
-  settings_cbs.on_set_auto_check_updates = [this](bool enabled) {
-    update_manager_->SetAutoCheckEnabled(enabled);
-  };
-  settings_cbs.on_check_updates_now = [this]() {
-    update_manager_->CheckForUpdatesNow();
-  };
-  settings_cbs.on_download_update = [this]() {
-    update_manager_->OpenReleasePage();
-  };
-  settings_cbs.on_open_releases_page = [this]() {
-    update_manager_->OpenReleasesWebPage();
-  };
-  settings_cbs.on_set_modern_tone = [this](bool enabled) {
-    ime_controller_->SetModernTone(enabled);
-  };
-  settings_cbs.on_set_restore_invalid = [this](bool enabled) {
-    ime_controller_->SetRestoreInvalidWords(enabled);
-  };
-  settings_cbs.on_set_uo_horn = [this](bool enabled) {
-    ime_controller_->SetUoHorn(enabled);
-  };
-  settings_cbs.on_set_ng_to_ngh = [this](bool enabled) {
-    ime_controller_->SetNgToNgh(enabled);
-  };
-  settings_cbs.on_set_ngh_to_ng = [this](bool enabled) {
-    ime_controller_->SetNghToNg(enabled);
-  };
-  settings_cbs.on_set_max_buffer_size = [this](int32_t size) {
-    ime_controller_->SetMaxBufferSize(size);
-  };
-  settings_window_ = std::make_unique<SettingsWindow>(std::move(settings_cbs));
+void App::SelectLanguage(AppLanguage language) {
+  settings_->SetAppLanguage(language);
+  input_source_manager_->Refresh(language);
+  RefreshAllUI();
+}
 
-  ShowcaseCallbacks showcase_cbs;
-  showcase_cbs.on_select_language = [this](AppLanguage lang) {
-    settings_->SetAppLanguage(lang);
-    input_source_manager_->Refresh(lang);
-    RefreshAllUI();
-  };
-  showcase_cbs.on_select_style = [this](InputStyle style) {
-    ime_controller_->SetInputStyle(style);
-  };
-  showcase_cbs.on_switch_to_us = [this]() {
-    input_source_manager_->SwitchToEnglishKeyboard(settings_->GetAppLanguage());
-  };
-  showcase_window_ = std::make_unique<ShowcaseWindow>(std::move(showcase_cbs));
+void App::OnTraySelectStyle(InputStyle style) {
+  ime_controller_->SetInputStyle(style);
+}
+
+void App::OnTrayToggleRestoreInvalid() {
+  ime_controller_->SetRestoreInvalidWords(
+      !ime_controller_->restore_invalid_words());
+}
+
+void App::OnTrayToggleLaunchAtLogin() {
+  launch_at_login_->SetEnabled(!launch_at_login_->IsEnabled());
+  RefreshAllUI();
+}
+
+void App::OnTraySelectLanguage(AppLanguage language) {
+  SelectLanguage(language);
+}
+
+void App::OnTraySwitchToUs() {
+  input_source_manager_->SwitchToEnglishKeyboard(settings_->GetAppLanguage());
+}
+
+void App::OnTrayDownloadUpdate() { update_manager_->OpenReleasePage(); }
+
+void App::OnTraySkipUpdate() {
+  if (const auto rel = update_manager_->visible_available_release();
+      rel.has_value()) {
+    update_manager_->SkipRelease(*rel);
+  }
+}
+
+void App::OnTrayOpenShowcase() { ShowShowcase(ShowcaseMode::kFirstInstall); }
+
+void App::OnTrayOpenSettings() { ShowSettings(); }
+
+void App::OnTrayQuit() { PostQuitMessage(0); }
+
+void App::OnSettingsSelectLanguage(AppLanguage language) {
+  SelectLanguage(language);
+}
+
+void App::OnSettingsSelectStyle(InputStyle style) {
+  ime_controller_->SetInputStyle(style);
+}
+
+void App::OnSettingsSetLaunchAtLogin(bool enabled) {
+  launch_at_login_->SetEnabled(enabled);
+  RefreshAllUI();
+}
+
+void App::OnSettingsSetAutoCheckUpdates(bool enabled) {
+  update_manager_->SetAutoCheckEnabled(enabled);
+}
+
+void App::OnSettingsCheckUpdatesNow() {
+  update_manager_->CheckForUpdatesNow();
+}
+
+void App::OnSettingsDownloadUpdate() { update_manager_->OpenReleasePage(); }
+
+void App::OnSettingsOpenReleasesPage() {
+  update_manager_->OpenReleasesWebPage();
+}
+
+void App::OnSettingsSetModernTone(bool enabled) {
+  ime_controller_->SetModernTone(enabled);
+}
+
+void App::OnSettingsSetRestoreInvalid(bool enabled) {
+  ime_controller_->SetRestoreInvalidWords(enabled);
+}
+
+void App::OnSettingsSetUoHorn(bool enabled) {
+  ime_controller_->SetUoHorn(enabled);
+}
+
+void App::OnSettingsSetNgToNgh(bool enabled) {
+  ime_controller_->SetNgToNgh(enabled);
+}
+
+void App::OnSettingsSetNghToNg(bool enabled) {
+  ime_controller_->SetNghToNg(enabled);
+}
+
+void App::OnSettingsSetMaxBufferSize(int32_t size) {
+  ime_controller_->SetMaxBufferSize(size);
+}
+
+void App::OnShowcaseSelectLanguage(AppLanguage language) {
+  SelectLanguage(language);
+}
+
+void App::OnShowcaseSelectStyle(InputStyle style) {
+  ime_controller_->SetInputStyle(style);
+}
+
+void App::OnShowcaseSwitchToUs() {
+  input_source_manager_->SwitchToEnglishKeyboard(settings_->GetAppLanguage());
 }
 
 TrayState App::BuildTrayState() const {
@@ -322,20 +336,16 @@ void App::ShowShowcase(ShowcaseMode mode) {
 }
 
 int App::Run() {
-  // Initialize Common Controls v6, COM (STA for UI Automation), and GDI+.
+  // Initialize Common Controls v6 and COM (STA); GDI+ starts lazily on first
+  // UI window or vector icon render to keep idle tray RAM low.
   INITCOMMONCONTROLSEX icc{sizeof(icc),
                            ICC_STANDARD_CLASSES | ICC_UPDOWN_CLASS};
   InitCommonControlsEx(&icc);
 
   const HRESULT com_hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
-  Gdiplus::GdiplusStartupInput gdip_input;
-  ULONG_PTR gdip_token = 0;
-  Gdiplus::GdiplusStartup(&gdip_token, &gdip_input, nullptr);
-
   TerminateOlderInstances();
   if (!CreateHiddenWindow()) {
-    if (gdip_token != 0) Gdiplus::GdiplusShutdown(gdip_token);
     if (SUCCEEDED(com_hr)) CoUninitialize();
     return 1;
   }
@@ -379,9 +389,7 @@ int App::Run() {
   showcase_window_->Close();
   tray_icon_->Destroy();
 
-  if (gdip_token != 0) {
-    Gdiplus::GdiplusShutdown(gdip_token);
-  }
+  ShutdownGdiplusIfStarted();
   if (SUCCEEDED(com_hr)) {
     CoUninitialize();
   }

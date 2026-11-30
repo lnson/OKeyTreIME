@@ -43,18 +43,6 @@ float MeasureTextWidth(Gdiplus::Graphics& g, std::wstring_view text,
   return bounds.Width;
 }
 
-void DrawCenteredText(Gdiplus::Graphics& g, std::wstring_view text,
-                      const Gdiplus::Font& font, const Gdiplus::Color& color,
-                      const Gdiplus::RectF& rect) {
-  Gdiplus::SolidBrush brush(color);
-  Gdiplus::StringFormat fmt;
-  fmt.SetAlignment(Gdiplus::StringAlignmentCenter);
-  fmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-  fmt.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-  g.DrawString(text.data(), static_cast<INT>(text.size()), &font, rect, &fmt,
-               &brush);
-}
-
 enum class TokenKind {
   kTypedPill,
   kKeycap,
@@ -68,7 +56,7 @@ struct DemoToken {
 };
 
 void DrawDemoTokenRow(Gdiplus::Graphics& g, float x, float y, float height,
-                      const std::vector<DemoToken>& tokens,
+                      const DemoToken* tokens, int token_count,
                       const ThemePalette& palette, UINT dpi) {
   const wchar_t* mono = MonoFontName();
   const wchar_t* ui = PreferredUiFontFamily();
@@ -84,13 +72,14 @@ void DrawDemoTokenRow(Gdiplus::Graphics& g, float x, float y, float height,
   const float pad_x = ScaleDpiF(6.0f, dpi);
 
   float cur_x = x;
-  for (const auto& tok : tokens) {
+  for (int i = 0; i < token_count; ++i) {
+    const DemoToken& tok = tokens[i];
     switch (tok.kind) {
       case TokenKind::kOperator: {
         const float w = MeasureTextWidth(g, tok.text, mono_font) +
                         ScaleDpiF(3.0f, dpi);
-        DrawCenteredText(g, tok.text, mono_font, palette.text_secondary,
-                         Gdiplus::RectF(cur_x, y, w, height));
+        DrawUiText(g, tok.text, mono_font, palette.text_secondary,
+                   Gdiplus::RectF(cur_x, y, w, height), TextAlign::kCenter);
         cur_x += w + gap;
         break;
       }
@@ -109,7 +98,8 @@ void DrawDemoTokenRow(Gdiplus::Graphics& g, float x, float y, float height,
         Gdiplus::Pen dash_pen(dash_col, 1.0f);
         dash_pen.SetDashStyle(Gdiplus::DashStyleDash);
         g.DrawPath(&dash_pen, &path);
-        DrawCenteredText(g, tok.text, mono_font, palette.text_primary, r);
+        DrawUiText(g, tok.text, mono_font, palette.text_primary, r,
+                   TextAlign::kCenter);
         cur_x += w + gap;
         break;
       }
@@ -120,7 +110,8 @@ void DrawDemoTokenRow(Gdiplus::Graphics& g, float x, float y, float height,
         Gdiplus::RectF r(cur_x, y, w, height);
         FillRoundedRect(g, r, radius, palette.window_bg);
         StrokeRoundedRect(g, r, radius, palette.control_border, 1.0f);
-        DrawCenteredText(g, tok.text, key_font, palette.text_primary, r);
+        DrawUiText(g, tok.text, key_font, palette.text_primary, r,
+                   TextAlign::kCenter);
         cur_x += w + gap;
         break;
       }
@@ -129,7 +120,8 @@ void DrawDemoTokenRow(Gdiplus::Graphics& g, float x, float y, float height,
             MeasureTextWidth(g, tok.text, mono_bold) + pad_x * 2.2f;
         Gdiplus::RectF r(cur_x, y, w, height);
         FillRoundedRect(g, r, radius, palette.accent_teal_soft);
-        DrawCenteredText(g, tok.text, mono_bold, palette.accent_teal, r);
+        DrawUiText(g, tok.text, mono_bold, palette.accent_teal, r,
+                   TextAlign::kCenter);
         cur_x += w + gap;
         break;
       }
@@ -139,9 +131,8 @@ void DrawDemoTokenRow(Gdiplus::Graphics& g, float x, float y, float height,
 
 }  // namespace
 
-ShowcaseWindow::ShowcaseWindow(ShowcaseCallbacks callbacks)
-    : callbacks_(std::move(callbacks)),
-      palette_(GetThemePalette(IsAppDarkMode())) {}
+ShowcaseWindow::ShowcaseWindow(ShowcaseDelegate& delegate)
+    : delegate_(delegate), palette_(GetThemePalette(IsAppDarkMode())) {}
 
 ShowcaseWindow::~ShowcaseWindow() {
   Close();
@@ -176,6 +167,7 @@ std::wstring ShowcaseWindow::ResolveWindowTitle() const {
 }
 
 void ShowcaseWindow::Show(const ShowcaseViewModel& model) {
+  EnsureGdiplusStarted();
   model_ = model;
   palette_ = GetThemePalette(IsAppDarkMode());
 
@@ -356,16 +348,10 @@ void ShowcaseWindow::Paint() {
         {HitTargetKind::kDropdownLanguage, dropdown_language_rect_});
 
     const float globe_sz = ScaleDpiF(14.0f, dpi_);
-    const float globe_x = dropdown_language_rect_.X - globe_sz -
-                          ScaleDpiF(7.0f, dpi_);
-    const float globe_y =
-        dropdown_language_rect_.Y + (dd_h - globe_sz) * 0.5f;
-    Gdiplus::Pen globe_pen(palette_.text_secondary, ScaleDpiF(1.2f, dpi_));
-    g.DrawEllipse(&globe_pen, globe_x, globe_y, globe_sz, globe_sz);
-    g.DrawEllipse(&globe_pen, globe_x + globe_sz * 0.26f, globe_y,
-                  globe_sz * 0.48f, globe_sz);
-    g.DrawLine(&globe_pen, globe_x, globe_y + globe_sz * 0.5f,
-               globe_x + globe_sz, globe_y + globe_sz * 0.5f);
+    DrawGlobeIcon(g,
+                  dropdown_language_rect_.X - globe_sz - ScaleDpiF(7.0f, dpi_),
+                  dropdown_language_rect_.Y + (dd_h - globe_sz) * 0.5f,
+                  globe_sz, palette_.text_secondary, dpi_);
 
     // Hero Header
     const float logo_sz = ScaleDpiF(62.0f, dpi_);
@@ -384,22 +370,18 @@ void ShowcaseWindow::Paint() {
             ? LocalizedFormat(model_.language, L10nKey::kShowcaseWhatsNewTitle,
                               model_.milestone_version)
             : std::wstring(Localized(model_.language, L10nKey::kShowcaseTitle));
-    DrawCenteredText(g, header_title, hero_font, palette_.text_primary,
-                     Gdiplus::RectF(pad_x, ScaleDpiF(98.0f, dpi_), content_w,
-                                    ScaleDpiF(28.0f, dpi_)));
+    DrawUiText(g, header_title, hero_font, palette_.text_primary,
+               Gdiplus::RectF(pad_x, ScaleDpiF(98.0f, dpi_), content_w,
+                              ScaleDpiF(28.0f, dpi_)),
+               TextAlign::kCenter);
 
-    const std::wstring_view subtitle =
-        Localized(model_.language, L10nKey::kShowcaseSubtitle);
-    Gdiplus::SolidBrush sub_brush(palette_.text_secondary);
-    Gdiplus::StringFormat wrap_center;
-    wrap_center.SetAlignment(Gdiplus::StringAlignmentCenter);
-    wrap_center.SetLineAlignment(Gdiplus::StringAlignmentNear);
-    g.DrawString(subtitle.data(), static_cast<INT>(subtitle.size()), &sub_font,
-                 Gdiplus::RectF(pad_x + ScaleDpiF(18.0f, dpi_),
-                                ScaleDpiF(130.0f, dpi_),
-                                content_w - ScaleDpiF(36.0f, dpi_),
-                                ScaleDpiF(36.0f, dpi_)),
-                 &wrap_center, &sub_brush);
+    DrawUiText(g, Localized(model_.language, L10nKey::kShowcaseSubtitle),
+               sub_font, palette_.text_secondary,
+               Gdiplus::RectF(pad_x + ScaleDpiF(18.0f, dpi_),
+                              ScaleDpiF(130.0f, dpi_),
+                              content_w - ScaleDpiF(36.0f, dpi_),
+                              ScaleDpiF(36.0f, dpi_)),
+               TextAlign::kCenter, /*wrap=*/true);
 
     // Status Banner
     PaintStatusBanner(g, pad_x, ScaleDpiF(176.0f, dpi_), content_w);
@@ -462,34 +444,23 @@ void ShowcaseWindow::PaintStatusBanner(Gdiplus::Graphics& g, float x, float y,
                             : palette_.accent_orange);
     Gdiplus::Font btn_font(font_name, ScaleDpiF(11.5f, dpi_),
                            Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    DrawCenteredText(g, Localized(model_.language, L10nKey::kActionSwitchToUs),
-                     btn_font, palette_.text_on_accent, btn);
+    DrawUiText(g, Localized(model_.language, L10nKey::kActionSwitchToUs),
+               btn_font, palette_.text_on_accent, btn, TextAlign::kCenter);
     hit_regions_.push_back({HitTargetKind::kButtonSwitchToUs, btn});
 
     const float text_x = x + ScaleDpiF(12.0f, dpi_);
     const float text_w = btn.X - text_x - ScaleDpiF(8.0f, dpi_);
-    Gdiplus::StringFormat fmt;
-    fmt.SetAlignment(Gdiplus::StringAlignmentNear);
-    fmt.SetLineAlignment(Gdiplus::StringAlignmentNear);
-    fmt.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    fmt.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-
     const std::wstring title = LocalizedFormat(
         model_.language, L10nKey::kMenuInputSourceWarningTitle,
         model_.keyboard_name);
-    Gdiplus::SolidBrush primary_brush(palette_.text_primary);
-    g.DrawString(title.c_str(), static_cast<INT>(title.size()), &bold_font,
-                 Gdiplus::RectF(text_x, y + ScaleDpiF(5.0f, dpi_), text_w,
-                                ScaleDpiF(17.0f, dpi_)),
-                 &fmt, &primary_brush);
-
-    const std::wstring_view desc =
-        Localized(model_.language, L10nKey::kMenuInputSourceWarningSubtitle);
-    Gdiplus::SolidBrush sec_brush(palette_.text_secondary);
-    g.DrawString(desc.data(), static_cast<INT>(desc.size()), &sub_font,
-                 Gdiplus::RectF(text_x, y + ScaleDpiF(22.0f, dpi_), text_w,
-                                ScaleDpiF(15.0f, dpi_)),
-                 &fmt, &sec_brush);
+    DrawUiText(g, title, bold_font, palette_.text_primary,
+               Gdiplus::RectF(text_x, y + ScaleDpiF(4.0f, dpi_), text_w,
+                              ScaleDpiF(17.0f, dpi_)));
+    DrawUiText(
+        g, Localized(model_.language, L10nKey::kMenuInputSourceWarningSubtitle),
+        sub_font, palette_.text_secondary,
+        Gdiplus::RectF(text_x, y + ScaleDpiF(21.0f, dpi_), text_w,
+                       ScaleDpiF(15.0f, dpi_)));
   } else {
     FillRoundedRect(g, box, r, palette_.accent_green_soft);
     StrokeRoundedRect(g, box, r, palette_.accent_green_border, 1.0f);
@@ -510,17 +481,10 @@ void ShowcaseWindow::PaintStatusBanner(Gdiplus::Graphics& g, float x, float y,
     g.DrawLine(&check_pen, ix + icon_sz * 0.44f, iy + icon_sz * 0.70f,
                ix + icon_sz * 0.75f, iy + icon_sz * 0.34f);
 
-    const std::wstring_view ready =
-        Localized(model_.language, L10nKey::kShowcaseStatusReady);
-    Gdiplus::SolidBrush primary_brush(palette_.text_primary);
-    Gdiplus::StringFormat fmt;
-    fmt.SetAlignment(Gdiplus::StringAlignmentNear);
-    fmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    fmt.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    g.DrawString(ready.data(), static_cast<INT>(ready.size()), &bold_font,
-                 Gdiplus::RectF(ix + icon_sz + ScaleDpiF(10.0f, dpi_), y,
-                                w - icon_sz - ScaleDpiF(32.0f, dpi_), h),
-                 &fmt, &primary_brush);
+    DrawUiText(g, Localized(model_.language, L10nKey::kShowcaseStatusReady),
+               bold_font, palette_.text_primary,
+               Gdiplus::RectF(ix + icon_sz + ScaleDpiF(10.0f, dpi_), y,
+                              w - icon_sz - ScaleDpiF(32.0f, dpi_), h));
   }
 }
 
@@ -545,7 +509,8 @@ void ShowcaseWindow::PaintFeatureGrid(Gdiplus::Graphics& g, float x, float y,
       is_update ? Localized(model_.language, L10nKey::kShowcaseBadgeNew) : L"";
 
   struct CardDef {
-    std::vector<DemoToken> tokens;
+    DemoToken tokens[6];
+    int token_count;
     L10nKey title_key;
     L10nKey desc_key;
     bool show_new_badge;
@@ -559,6 +524,7 @@ void ShowcaseWindow::PaintFeatureGrid(Gdiplus::Graphics& g, float x, float y,
            {L"→", TokenKind::kOperator},
            {L"user␣", TokenKind::kResultPill},
        },
+       5,
        L10nKey::kShowcaseCardAutoRestoreTitle,
        L10nKey::kShowcaseCardAutoRestoreDesc,
        is_update},
@@ -570,6 +536,7 @@ void ShowcaseWindow::PaintFeatureGrid(Gdiplus::Graphics& g, float x, float y,
            {L"→", TokenKind::kOperator},
            {L"roof␣", TokenKind::kResultPill},
        },
+       6,
        L10nKey::kShowcaseCardDualShiftTitle,
        L10nKey::kShowcaseCardDualShiftDesc,
        is_update},
@@ -581,6 +548,7 @@ void ShowcaseWindow::PaintFeatureGrid(Gdiplus::Graphics& g, float x, float y,
            {L"→", TokenKind::kOperator},
            {L"tiếng", TokenKind::kResultPill},
        },
+       6,
        L10nKey::kShowcaseCardDiacriticsTitle,
        L10nKey::kShowcaseCardDiacriticsDesc,
        false},
@@ -592,14 +560,11 @@ void ShowcaseWindow::PaintFeatureGrid(Gdiplus::Graphics& g, float x, float y,
            {Localized(model_.language, L10nKey::kShowcaseCardToggleResult),
             TokenKind::kResultPill},
        },
+       5,
        L10nKey::kShowcaseCardToggleTitle,
        L10nKey::kShowcaseCardToggleDesc,
        false},
   };
-
-  Gdiplus::StringFormat left_fmt;
-  left_fmt.SetAlignment(Gdiplus::StringAlignmentNear);
-  left_fmt.SetLineAlignment(Gdiplus::StringAlignmentNear);
 
   for (int i = 0; i < 4; ++i) {
     const int col = i % 2;
@@ -608,18 +573,10 @@ void ShowcaseWindow::PaintFeatureGrid(Gdiplus::Graphics& g, float x, float y,
     const float cy = y + static_cast<float>(row) * (card_h + gap);
 
     Gdiplus::RectF box(cx, cy, card_w, card_h);
-    FillRoundedRect(g, box, card_r, palette_.card_bg);
-    StrokeRoundedRect(g, box, card_r, palette_.card_border, 1.0f);
+    DrawCardBox(g, box, card_r, palette_);
 
     const std::wstring_view title =
         Localized(model_.language, cards[i].title_key);
-    Gdiplus::SolidBrush teal_brush(palette_.accent_teal);
-    Gdiplus::StringFormat title_fmt;
-    title_fmt.SetAlignment(Gdiplus::StringAlignmentNear);
-    title_fmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    title_fmt.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    title_fmt.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-
     const float badge_space =
         (cards[i].show_new_badge && !new_badge.empty())
             ? MeasureTextWidth(g, new_badge, badge_font) +
@@ -632,11 +589,9 @@ void ShowcaseWindow::PaintFeatureGrid(Gdiplus::Graphics& g, float x, float y,
                        MeasureTextWidth(g, title, card_title_font) +
                            ScaleDpiF(14.0f, dpi_))
             : max_title_w;
-    g.DrawString(title.data(), static_cast<INT>(title.size()),
-                 &card_title_font,
-                 Gdiplus::RectF(cx + pad, cy + ScaleDpiF(9.0f, dpi_), title_w,
-                                ScaleDpiF(16.0f, dpi_)),
-                 &title_fmt, &teal_brush);
+    DrawUiText(g, title, card_title_font, palette_.accent_teal,
+               Gdiplus::RectF(cx + pad, cy + ScaleDpiF(9.0f, dpi_), title_w,
+                              ScaleDpiF(16.0f, dpi_)));
 
     if (cards[i].show_new_badge && !new_badge.empty()) {
       const float bw =
@@ -645,20 +600,19 @@ void ShowcaseWindow::PaintFeatureGrid(Gdiplus::Graphics& g, float x, float y,
       Gdiplus::RectF b_rect(cx + pad + title_w + ScaleDpiF(5.0f, dpi_),
                             cy + ScaleDpiF(10.0f, dpi_), bw, bh);
       FillRoundedRect(g, b_rect, bh * 0.5f, palette_.accent_teal);
-      DrawCenteredText(g, new_badge, badge_font, palette_.text_on_accent,
-                       b_rect);
+      DrawUiText(g, new_badge, badge_font, palette_.text_on_accent, b_rect,
+                 TextAlign::kCenter);
     }
 
     DrawDemoTokenRow(g, cx + pad, cy + ScaleDpiF(30.0f, dpi_),
-                     ScaleDpiF(21.0f, dpi_), cards[i].tokens, palette_, dpi_);
+                     ScaleDpiF(21.0f, dpi_), cards[i].tokens,
+                     cards[i].token_count, palette_, dpi_);
 
-    const std::wstring_view desc =
-        Localized(model_.language, cards[i].desc_key);
-    Gdiplus::SolidBrush sec_brush(palette_.text_secondary);
-    g.DrawString(desc.data(), static_cast<INT>(desc.size()), &desc_font,
-                 Gdiplus::RectF(cx + pad, cy + ScaleDpiF(56.0f, dpi_),
-                                card_w - pad * 2.0f, ScaleDpiF(34.0f, dpi_)),
-                 &left_fmt, &sec_brush);
+    DrawUiText(g, Localized(model_.language, cards[i].desc_key), desc_font,
+               palette_.text_secondary,
+               Gdiplus::RectF(cx + pad, cy + ScaleDpiF(56.0f, dpi_),
+                              card_w - pad * 2.0f, ScaleDpiF(34.0f, dpi_)),
+               TextAlign::kLeft, /*wrap=*/true);
   }
 }
 
@@ -670,15 +624,9 @@ void ShowcaseWindow::PaintPracticeHeader(Gdiplus::Graphics& g, float x, float y,
   Gdiplus::Font pill_font(font_name, ScaleDpiF(10.5f, dpi_),
                           Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
 
-  const std::wstring_view label =
-      Localized(model_.language, L10nKey::kShowcasePracticeLabel);
-  Gdiplus::SolidBrush sec_brush(palette_.text_secondary);
-  Gdiplus::StringFormat fmt;
-  fmt.SetAlignment(Gdiplus::StringAlignmentNear);
-  fmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-  g.DrawString(label.data(), static_cast<INT>(label.size()), &label_font,
-               Gdiplus::RectF(x, y, w * 0.7f, ScaleDpiF(20.0f, dpi_)), &fmt,
-               &sec_brush);
+  DrawUiText(g, Localized(model_.language, L10nKey::kShowcasePracticeLabel),
+             label_font, palette_.text_secondary,
+             Gdiplus::RectF(x, y, w * 0.7f, ScaleDpiF(20.0f, dpi_)));
 
   const std::wstring_view style_name =
       InputStyleDisplayName(model_.style, model_.language);
@@ -690,9 +638,9 @@ void ShowcaseWindow::PaintPracticeHeader(Gdiplus::Graphics& g, float x, float y,
   const bool enabled = (model_.style != InputStyle::kOff);
   FillRoundedRect(g, pill, pill_h * 0.5f,
                   enabled ? palette_.accent_teal_soft : palette_.hover_bg);
-  DrawCenteredText(g, style_name, pill_font,
-                   enabled ? palette_.accent_teal : palette_.text_secondary,
-                   pill);
+  DrawUiText(g, style_name, pill_font,
+             enabled ? palette_.accent_teal : palette_.text_secondary, pill,
+             TextAlign::kCenter);
 }
 
 void ShowcaseWindow::PaintFooter(Gdiplus::Graphics& g, float x, float y,
@@ -709,12 +657,8 @@ void ShowcaseWindow::PaintFooter(Gdiplus::Graphics& g, float x, float y,
   const float lbl_w =
       MeasureTextWidth(g, lbl, label_font) + ScaleDpiF(10.0f, dpi_);
 
-  Gdiplus::SolidBrush sec_brush(palette_.text_secondary);
-  Gdiplus::StringFormat fmt;
-  fmt.SetAlignment(Gdiplus::StringAlignmentNear);
-  fmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-  g.DrawString(lbl.data(), static_cast<INT>(lbl.size()), &label_font,
-               Gdiplus::RectF(x, y, lbl_w, h), &fmt, &sec_brush);
+  DrawUiText(g, lbl, label_font, palette_.text_secondary,
+             Gdiplus::RectF(x, y, lbl_w, h));
 
   // Segmented control: Telex | VNI | VIQR
   const float seg_w = ScaleDpiF(58.0f, dpi_);
@@ -722,9 +666,7 @@ void ShowcaseWindow::PaintFooter(Gdiplus::Graphics& g, float x, float y,
   const float seg_y = y + (h - seg_h) * 0.5f;
   const float seg_x = x + lbl_w + ScaleDpiF(6.0f, dpi_);
   Gdiplus::RectF seg_container(seg_x, seg_y, seg_w * 3.0f, seg_h);
-  FillRoundedRect(g, seg_container, ScaleDpiF(7.0f, dpi_), palette_.card_bg);
-  StrokeRoundedRect(g, seg_container, ScaleDpiF(7.0f, dpi_),
-                    palette_.card_border, 1.0f);
+  DrawCardBox(g, seg_container, ScaleDpiF(7.0f, dpi_), palette_);
 
   const InputStyle active_seg =
       (model_.style == InputStyle::kOff) ? InputStyle::kTelex : model_.style;
@@ -753,9 +695,9 @@ void ShowcaseWindow::PaintFooter(Gdiplus::Graphics& g, float x, float y,
                            sr.Height - 4.0f);
       FillRoundedRect(g, inner, ScaleDpiF(5.5f, dpi_), palette_.hover_bg);
     }
-    DrawCenteredText(
-        g, segs[i].name, seg_font,
-        selected ? palette_.text_on_accent : palette_.text_primary, sr);
+    DrawUiText(g, segs[i].name, seg_font,
+               selected ? palette_.text_on_accent : palette_.text_primary, sr,
+               TextAlign::kCenter);
     hit_regions_.push_back({segs[i].target, sr});
   }
 
@@ -803,8 +745,8 @@ void ShowcaseWindow::ShowLanguageMenu() {
       menu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD | TPM_NONOTIFY, pt.x,
       pt.y, hwnd_, nullptr));
   DestroyMenu(menu);
-  if (cmd >= 1 && cmd <= 3 && callbacks_.on_select_language) {
-    callbacks_.on_select_language(langs[cmd - 1]);
+  if (cmd >= 1 && cmd <= 3) {
+    delegate_.OnShowcaseSelectLanguage(langs[cmd - 1]);
   }
 }
 
@@ -814,22 +756,16 @@ void ShowcaseWindow::HandleClick(HitTargetKind target) {
       ShowLanguageMenu();
       break;
     case HitTargetKind::kButtonSwitchToUs:
-      if (callbacks_.on_switch_to_us) callbacks_.on_switch_to_us();
+      delegate_.OnShowcaseSwitchToUs();
       break;
     case HitTargetKind::kSegmentTelex:
-      if (callbacks_.on_select_style) {
-        callbacks_.on_select_style(InputStyle::kTelex);
-      }
+      delegate_.OnShowcaseSelectStyle(InputStyle::kTelex);
       break;
     case HitTargetKind::kSegmentVni:
-      if (callbacks_.on_select_style) {
-        callbacks_.on_select_style(InputStyle::kVNI);
-      }
+      delegate_.OnShowcaseSelectStyle(InputStyle::kVNI);
       break;
     case HitTargetKind::kSegmentViqr:
-      if (callbacks_.on_select_style) {
-        callbacks_.on_select_style(InputStyle::kVIQR);
-      }
+      delegate_.OnShowcaseSelectStyle(InputStyle::kVIQR);
       break;
     case HitTargetKind::kButtonGetStarted:
       Close();

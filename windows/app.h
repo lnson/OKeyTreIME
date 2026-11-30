@@ -24,10 +24,12 @@ namespace okeytre::win {
 // Top-level Windows application controller owning the hidden message-dispatch
 // window, single-instance handoff, system tray icon, global hooks, update
 // manager, Settings window, and Feature Showcase window.
-class App {
+class App final : private TrayDelegate,
+                  private SettingsDelegate,
+                  private ShowcaseDelegate {
  public:
   App() = default;
-  ~App();
+  ~App() override;
 
   App(const App&) = delete;
   App& operator=(const App&) = delete;
@@ -35,6 +37,39 @@ class App {
   int Run();
 
  private:
+  // TrayDelegate
+  void OnTraySelectStyle(InputStyle style) override;
+  void OnTrayToggleRestoreInvalid() override;
+  void OnTrayToggleLaunchAtLogin() override;
+  void OnTraySelectLanguage(AppLanguage language) override;
+  void OnTraySwitchToUs() override;
+  void OnTrayDownloadUpdate() override;
+  void OnTraySkipUpdate() override;
+  void OnTrayOpenShowcase() override;
+  void OnTrayOpenSettings() override;
+  void OnTrayQuit() override;
+
+  // SettingsDelegate
+  void OnSettingsSelectLanguage(AppLanguage language) override;
+  void OnSettingsSelectStyle(InputStyle style) override;
+  void OnSettingsSetLaunchAtLogin(bool enabled) override;
+  void OnSettingsSetAutoCheckUpdates(bool enabled) override;
+  void OnSettingsCheckUpdatesNow() override;
+  void OnSettingsDownloadUpdate() override;
+  void OnSettingsOpenReleasesPage() override;
+  void OnSettingsSetModernTone(bool enabled) override;
+  void OnSettingsSetRestoreInvalid(bool enabled) override;
+  void OnSettingsSetUoHorn(bool enabled) override;
+  void OnSettingsSetNgToNgh(bool enabled) override;
+  void OnSettingsSetNghToNg(bool enabled) override;
+  void OnSettingsSetMaxBufferSize(int32_t size) override;
+
+  // ShowcaseDelegate
+  void OnShowcaseSelectLanguage(AppLanguage language) override;
+  void OnShowcaseSelectStyle(InputStyle style) override;
+  void OnShowcaseSwitchToUs() override;
+
+  void SelectLanguage(AppLanguage language);
   static LRESULT CALLBACK HiddenWndProc(HWND hwnd, UINT msg, WPARAM wparam,
                                         LPARAM lparam);
   LRESULT HandleHiddenMessage(UINT msg, WPARAM wparam, LPARAM lparam);

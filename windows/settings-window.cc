@@ -74,27 +74,10 @@ void DrawNavBadge(Gdiplus::Graphics& g, const Gdiplus::RectF& rect,
   }
 }
 
-void DrawTextLeft(Gdiplus::Graphics& g, std::wstring_view text,
-                  const Gdiplus::Font& font, const Gdiplus::Color& color,
-                  const Gdiplus::RectF& rect, bool wrap = false) {
-  Gdiplus::SolidBrush brush(color);
-  Gdiplus::StringFormat fmt;
-  fmt.SetAlignment(Gdiplus::StringAlignmentNear);
-  fmt.SetLineAlignment(wrap ? Gdiplus::StringAlignmentNear
-                            : Gdiplus::StringAlignmentCenter);
-  if (!wrap) {
-    fmt.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    fmt.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-  }
-  g.DrawString(text.data(), static_cast<INT>(text.size()), &font, rect, &fmt,
-               &brush);
-}
-
 }  // namespace
 
-SettingsWindow::SettingsWindow(SettingsCallbacks callbacks)
-    : callbacks_(std::move(callbacks)),
-      palette_(GetThemePalette(IsAppDarkMode())) {}
+SettingsWindow::SettingsWindow(SettingsDelegate& delegate)
+    : delegate_(delegate), palette_(GetThemePalette(IsAppDarkMode())) {}
 
 SettingsWindow::~SettingsWindow() {
   Close();
@@ -121,6 +104,7 @@ void SettingsWindow::EnsureWindowClass() {
 }
 
 void SettingsWindow::Show(const SettingsViewModel& model) {
+  EnsureGdiplusStarted();
   model_ = model;
   palette_ = GetThemePalette(IsAppDarkMode());
 
@@ -380,8 +364,8 @@ void SettingsWindow::PaintSidebar(Gdiplus::Graphics& g, int /*width*/,
         badge_rect.GetRight() + ScaleDpiF(10.0f, dpi_), row_rect.Y,
         row_rect.Width - badge_sz - ScaleDpiF(26.0f, dpi_), row_h);
     const std::wstring_view label = Localized(model_.language, item.key);
-    DrawTextLeft(g, label, selected ? nav_font_sel : nav_font,
-                 palette_.text_primary, text_rect);
+    DrawUiText(g, label, selected ? nav_font_sel : nav_font,
+               palette_.text_primary, text_rect);
 
     hit_regions_.push_back({item.target, row_rect});
     row_y += row_h + ScaleDpiF(4.0f, dpi_);
@@ -402,15 +386,9 @@ void SettingsWindow::PaintSidebar(Gdiplus::Graphics& g, int /*width*/,
       {HitTargetKind::kDropdownLanguage, dropdown_language_rect_});
 
   const float globe_sz = ScaleDpiF(15.0f, dpi_);
-  const float globe_x =
-      dropdown_language_rect_.X - globe_sz - ScaleDpiF(7.0f, dpi_);
-  const float globe_y = dropdown_language_rect_.Y + (dd_h - globe_sz) * 0.5f;
-  Gdiplus::Pen globe_pen(palette_.text_secondary, ScaleDpiF(1.2f, dpi_));
-  g.DrawEllipse(&globe_pen, globe_x, globe_y, globe_sz, globe_sz);
-  g.DrawEllipse(&globe_pen, globe_x + globe_sz * 0.26f, globe_y,
-                globe_sz * 0.48f, globe_sz);
-  g.DrawLine(&globe_pen, globe_x, globe_y + globe_sz * 0.5f, globe_x + globe_sz,
-             globe_y + globe_sz * 0.5f);
+  DrawGlobeIcon(g, dropdown_language_rect_.X - globe_sz - ScaleDpiF(7.0f, dpi_),
+                dropdown_language_rect_.Y + (dd_h - globe_sz) * 0.5f, globe_sz,
+                palette_.text_secondary, dpi_);
 
   const float logo_sz = ScaleDpiF(64.0f, dpi_);
   Gdiplus::RectF logo_rect((sidebar_w - logo_sz) * 0.5f,
@@ -422,26 +400,19 @@ void SettingsWindow::PaintSidebar(Gdiplus::Graphics& g, int /*width*/,
                          Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
   Gdiplus::Font ver_font(font_name, ScaleDpiF(11.5f, dpi_),
                          Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-  Gdiplus::StringFormat center_fmt;
-  center_fmt.SetAlignment(Gdiplus::StringAlignmentCenter);
-  center_fmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
 
-  const std::wstring_view app_name =
-      Localized(model_.language, L10nKey::kAppName);
-  Gdiplus::SolidBrush primary_brush(palette_.text_primary);
   Gdiplus::RectF name_rect(0.0f, logo_rect.GetBottom() + ScaleDpiF(6.0f, dpi_),
                            sidebar_w, ScaleDpiF(18.0f, dpi_));
-  g.DrawString(app_name.data(), static_cast<INT>(app_name.size()), &app_font,
-               name_rect, &center_fmt, &primary_brush);
+  DrawUiText(g, Localized(model_.language, L10nKey::kAppName), app_font,
+             palette_.text_primary, name_rect, TextAlign::kCenter);
 
   const std::wstring ver_str =
       LocalizedFormat(model_.language, L10nKey::kSettingsSidebarVersion,
                       model_.current_version);
-  Gdiplus::SolidBrush secondary_brush(palette_.text_secondary);
   Gdiplus::RectF ver_rect(0.0f, name_rect.GetBottom() + ScaleDpiF(1.0f, dpi_),
                           sidebar_w, ScaleDpiF(16.0f, dpi_));
-  g.DrawString(ver_str.c_str(), static_cast<INT>(ver_str.size()), &ver_font,
-               ver_rect, &center_fmt, &secondary_brush);
+  DrawUiText(g, ver_str, ver_font, palette_.text_secondary, ver_rect,
+             TextAlign::kCenter);
 }
 
 void SettingsWindow::PaintDetailPane(Gdiplus::Graphics& g, int width,
@@ -470,8 +441,8 @@ void SettingsWindow::PaintDetailPane(Gdiplus::Graphics& g, int width,
 
   Gdiplus::RectF title_rect(x, ScaleDpiF(16.0f, dpi_), w,
                             ScaleDpiF(30.0f, dpi_));
-  DrawTextLeft(g, Localized(model_.language, title_key), title_font,
-               palette_.text_primary, title_rect);
+  DrawUiText(g, Localized(model_.language, title_key), title_font,
+             palette_.text_primary, title_rect);
 
   const float body_y = ScaleDpiF(58.0f, dpi_);
   switch (section_) {
@@ -506,7 +477,7 @@ void SettingsWindow::PaintGeneralPane(Gdiplus::Graphics& g, float x, float y,
   Gdiplus::Pen div_pen(palette_.divider, 1.0f);
 
   // --- Section 1: System ---
-  DrawTextLeft(
+  DrawUiText(
       g, Localized(model_.language, L10nKey::kSettingsGeneralSystemHeader),
       hdr_font, palette_.text_secondary,
       Gdiplus::RectF(x + ScaleDpiF(4.0f, dpi_), y, w, ScaleDpiF(20.0f, dpi_)));
@@ -515,22 +486,21 @@ void SettingsWindow::PaintGeneralPane(Gdiplus::Graphics& g, float x, float y,
   const float row1_h = ScaleDpiF(70.0f, dpi_);
   const float row2_h = ScaleDpiF(64.0f, dpi_);
   Gdiplus::RectF sys_card(x, y, w, row1_h + row2_h);
-  FillRoundedRect(g, sys_card, card_r, palette_.card_bg);
-  StrokeRoundedRect(g, sys_card, card_r, palette_.card_border, 1.0f);
+  DrawCardBox(g, sys_card, card_r, palette_);
 
   // Row 1: Input Method (Fluent dropdown at right).
   const float text_w1 = w - pad * 2.0f - ScaleDpiF(134.0f, dpi_);
-  DrawTextLeft(g, Localized(model_.language, L10nKey::kMenuInputStyle),
-               row_title_font, palette_.text_primary,
-               Gdiplus::RectF(x + pad, y + ScaleDpiF(11.0f, dpi_), text_w1,
-                              ScaleDpiF(20.0f, dpi_)));
-  DrawTextLeft(g,
-               Localized(model_.language,
-                         L10nKey::kSettingsGeneralInputStyleDescription),
-               desc_font, palette_.text_secondary,
-               Gdiplus::RectF(x + pad, y + ScaleDpiF(32.0f, dpi_), text_w1,
-                              ScaleDpiF(34.0f, dpi_)),
-               /*wrap=*/true);
+  DrawUiText(g, Localized(model_.language, L10nKey::kMenuInputStyle),
+             row_title_font, palette_.text_primary,
+             Gdiplus::RectF(x + pad, y + ScaleDpiF(11.0f, dpi_), text_w1,
+                            ScaleDpiF(20.0f, dpi_)));
+  DrawUiText(g,
+             Localized(model_.language,
+                       L10nKey::kSettingsGeneralInputStyleDescription),
+             desc_font, palette_.text_secondary,
+             Gdiplus::RectF(x + pad, y + ScaleDpiF(32.0f, dpi_), text_w1,
+                            ScaleDpiF(34.0f, dpi_)),
+             TextAlign::kLeft, /*wrap=*/true);
   const float style_dd_w = ScaleDpiF(118.0f, dpi_);
   const float style_dd_h = ScaleDpiF(28.0f, dpi_);
   dropdown_style_rect_ =
@@ -547,17 +517,17 @@ void SettingsWindow::PaintGeneralPane(Gdiplus::Graphics& g, float x, float y,
 
   // Row 2: Launch at Login toggle.
   const float text_w2 = w - pad * 2.0f - toggle_w - ScaleDpiF(16.0f, dpi_);
-  DrawTextLeft(g, Localized(model_.language, L10nKey::kMenuLaunchAtLogin),
-               row_title_font, palette_.text_primary,
-               Gdiplus::RectF(x + pad, div1_y + ScaleDpiF(11.0f, dpi_), text_w2,
-                              ScaleDpiF(20.0f, dpi_)));
-  DrawTextLeft(g,
-               Localized(model_.language,
-                         L10nKey::kSettingsGeneralLaunchAtLoginDescription),
-               desc_font, palette_.text_secondary,
-               Gdiplus::RectF(x + pad, div1_y + ScaleDpiF(32.0f, dpi_), text_w2,
-                              ScaleDpiF(28.0f, dpi_)),
-               /*wrap=*/true);
+  DrawUiText(g, Localized(model_.language, L10nKey::kMenuLaunchAtLogin),
+             row_title_font, palette_.text_primary,
+             Gdiplus::RectF(x + pad, div1_y + ScaleDpiF(11.0f, dpi_), text_w2,
+                            ScaleDpiF(20.0f, dpi_)));
+  DrawUiText(g,
+             Localized(model_.language,
+                       L10nKey::kSettingsGeneralLaunchAtLoginDescription),
+             desc_font, palette_.text_secondary,
+             Gdiplus::RectF(x + pad, div1_y + ScaleDpiF(32.0f, dpi_), text_w2,
+                            ScaleDpiF(28.0f, dpi_)),
+             TextAlign::kLeft, /*wrap=*/true);
   Gdiplus::RectF login_toggle(x + w - pad - toggle_w,
                               div1_y + (row2_h - toggle_h) * 0.5f, toggle_w,
                               toggle_h);
@@ -568,7 +538,7 @@ void SettingsWindow::PaintGeneralPane(Gdiplus::Graphics& g, float x, float y,
 
   // --- Section 2: Updates ---
   y = sys_card.GetBottom() + ScaleDpiF(20.0f, dpi_);
-  DrawTextLeft(
+  DrawUiText(
       g, Localized(model_.language, L10nKey::kSettingsUpdatesHeader), hdr_font,
       palette_.text_secondary,
       Gdiplus::RectF(x + ScaleDpiF(4.0f, dpi_), y, w, ScaleDpiF(20.0f, dpi_)));
@@ -578,22 +548,21 @@ void SettingsWindow::PaintGeneralPane(Gdiplus::Graphics& g, float x, float y,
   const float u_row2_h = ScaleDpiF(58.0f, dpi_);
   const float u_row3_h = ScaleDpiF(66.0f, dpi_);
   Gdiplus::RectF upd_card(x, y, w, u_row1_h + u_row2_h + u_row3_h);
-  FillRoundedRect(g, upd_card, card_r, palette_.card_bg);
-  StrokeRoundedRect(g, upd_card, card_r, palette_.card_border, 1.0f);
+  DrawCardBox(g, upd_card, card_r, palette_);
 
   // Update Row 1: Auto-check toggle
-  DrawTextLeft(
+  DrawUiText(
       g, Localized(model_.language, L10nKey::kSettingsUpdatesAutoCheckTitle),
       row_title_font, palette_.text_primary,
       Gdiplus::RectF(x + pad, y + ScaleDpiF(10.0f, dpi_), text_w2,
                      ScaleDpiF(20.0f, dpi_)));
-  DrawTextLeft(
+  DrawUiText(
       g,
       Localized(model_.language, L10nKey::kSettingsUpdatesAutoCheckDescription),
       desc_font, palette_.text_secondary,
       Gdiplus::RectF(x + pad, y + ScaleDpiF(31.0f, dpi_), text_w2,
                      ScaleDpiF(32.0f, dpi_)),
-      /*wrap=*/true);
+      TextAlign::kLeft, /*wrap=*/true);
   Gdiplus::RectF auto_toggle(x + w - pad - toggle_w,
                              y + (u_row1_h - toggle_h) * 0.5f, toggle_w,
                              toggle_h);
@@ -644,30 +613,30 @@ void SettingsWindow::PaintGeneralPane(Gdiplus::Graphics& g, float x, float y,
     const std::wstring avail = LocalizedFormat(
         model_.language, L10nKey::kSettingsUpdatesAvailableStatus,
         Utf8ToWide(model_.available_release->display_version()));
-    DrawTextLeft(
+    DrawUiText(
         g, avail, row_title_bold, palette_.text_primary,
         Gdiplus::RectF(x + pad, main_y, status_w, ScaleDpiF(20.0f, dpi_)));
   } else {
     const std::wstring cur = LocalizedFormat(
         model_.language, L10nKey::kSettingsUpdatesCurrentVersion,
         model_.current_version);
-    DrawTextLeft(
+    DrawUiText(
         g, cur, row_title_font, palette_.text_primary,
         Gdiplus::RectF(x + pad, main_y, status_w, ScaleDpiF(20.0f, dpi_)));
   }
 
   if (model_.is_checking_updates) {
-    DrawTextLeft(
+    DrawUiText(
         g, Localized(model_.language, L10nKey::kSettingsSidebarCheckingUpdates),
         desc_font, palette_.text_secondary,
         Gdiplus::RectF(x + pad, u_div1_y + ScaleDpiF(32.0f, dpi_), status_w,
                        ScaleDpiF(18.0f, dpi_)));
   } else if (model_.did_confirm_up_to_date) {
-    DrawTextLeft(g,
-                 Localized(model_.language, L10nKey::kSettingsSidebarUpToDate),
-                 desc_font, palette_.accent_green,
-                 Gdiplus::RectF(x + pad, u_div1_y + ScaleDpiF(32.0f, dpi_),
-                                status_w, ScaleDpiF(18.0f, dpi_)));
+    DrawUiText(g,
+               Localized(model_.language, L10nKey::kSettingsSidebarUpToDate),
+               desc_font, palette_.accent_green,
+               Gdiplus::RectF(x + pad, u_div1_y + ScaleDpiF(32.0f, dpi_),
+                              status_w, ScaleDpiF(18.0f, dpi_)));
   }
 
   const float u_div2_y = u_div1_y + u_row2_h;
@@ -676,19 +645,19 @@ void SettingsWindow::PaintGeneralPane(Gdiplus::Graphics& g, float x, float y,
   // Update Row 3: Manual downloads + GitHub Releases link
   const float link_w = ScaleDpiF(122.0f, dpi_);
   const float text_w3 = w - pad * 2.0f - link_w - ScaleDpiF(12.0f, dpi_);
-  DrawTextLeft(
+  DrawUiText(
       g,
       Localized(model_.language, L10nKey::kSettingsUpdatesManualDownloadTitle),
       row_title_font, palette_.text_primary,
       Gdiplus::RectF(x + pad, u_div2_y + ScaleDpiF(10.0f, dpi_), text_w3,
                      ScaleDpiF(20.0f, dpi_)));
-  DrawTextLeft(g,
-               Localized(model_.language,
-                         L10nKey::kSettingsUpdatesManualDownloadDescription),
-               desc_font, palette_.text_secondary,
-               Gdiplus::RectF(x + pad, u_div2_y + ScaleDpiF(31.0f, dpi_),
-                              text_w3, ScaleDpiF(32.0f, dpi_)),
-               /*wrap=*/true);
+  DrawUiText(g,
+             Localized(model_.language,
+                       L10nKey::kSettingsUpdatesManualDownloadDescription),
+             desc_font, palette_.text_secondary,
+             Gdiplus::RectF(x + pad, u_div2_y + ScaleDpiF(31.0f, dpi_), text_w3,
+                            ScaleDpiF(32.0f, dpi_)),
+             TextAlign::kLeft, /*wrap=*/true);
 
   Gdiplus::RectF link_rect(
       x + w - pad - link_w,
@@ -704,12 +673,8 @@ void SettingsWindow::PaintGeneralPane(Gdiplus::Graphics& g, float x, float y,
       font_name, ScaleDpiF(12.5f, dpi_),
       link_hovered ? Gdiplus::FontStyleUnderline : Gdiplus::FontStyleRegular,
       Gdiplus::UnitPixel);
-  Gdiplus::SolidBrush link_brush(palette_.accent_teal);
-  Gdiplus::StringFormat right_fmt;
-  right_fmt.SetAlignment(Gdiplus::StringAlignmentFar);
-  right_fmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-  g.DrawString(link_text.c_str(), static_cast<INT>(link_text.size()),
-               &link_font, link_rect, &right_fmt, &link_brush);
+  DrawUiText(g, link_text, link_font, palette_.accent_teal, link_rect,
+             TextAlign::kRight);
   hit_regions_.push_back({HitTargetKind::kLinkManualDownload, link_rect});
 }
 
@@ -732,15 +697,15 @@ void SettingsWindow::PaintCorrectionPane(Gdiplus::Graphics& g, float x, float y,
 
   auto draw_toggle_row = [&](float row_y, float row_h, L10nKey title_k,
                              L10nKey desc_k, bool value, HitTargetKind target) {
-    DrawTextLeft(g, Localized(model_.language, title_k), row_title_font,
-                 palette_.text_primary,
-                 Gdiplus::RectF(x + pad, row_y + ScaleDpiF(10.0f, dpi_), text_w,
-                                ScaleDpiF(20.0f, dpi_)));
-    DrawTextLeft(g, Localized(model_.language, desc_k), desc_font,
-                 palette_.text_secondary,
-                 Gdiplus::RectF(x + pad, row_y + ScaleDpiF(31.0f, dpi_), text_w,
-                                row_h - ScaleDpiF(36.0f, dpi_)),
-                 /*wrap=*/true);
+    DrawUiText(g, Localized(model_.language, title_k), row_title_font,
+               palette_.text_primary,
+               Gdiplus::RectF(x + pad, row_y + ScaleDpiF(10.0f, dpi_), text_w,
+                              ScaleDpiF(20.0f, dpi_)));
+    DrawUiText(g, Localized(model_.language, desc_k), desc_font,
+               palette_.text_secondary,
+               Gdiplus::RectF(x + pad, row_y + ScaleDpiF(31.0f, dpi_), text_w,
+                              row_h - ScaleDpiF(36.0f, dpi_)),
+               TextAlign::kLeft, /*wrap=*/true);
     Gdiplus::RectF t_rect(x + w - pad - toggle_w,
                           row_y + (row_h - toggle_h) * 0.5f, toggle_w,
                           toggle_h);
@@ -749,7 +714,7 @@ void SettingsWindow::PaintCorrectionPane(Gdiplus::Graphics& g, float x, float y,
   };
 
   // Section 1: Tone Placement
-  DrawTextLeft(
+  DrawUiText(
       g, Localized(model_.language, L10nKey::kSettingsOrthographyHeader),
       hdr_font, palette_.text_secondary,
       Gdiplus::RectF(x + ScaleDpiF(4.0f, dpi_), y, w, ScaleDpiF(20.0f, dpi_)));
@@ -757,15 +722,14 @@ void SettingsWindow::PaintCorrectionPane(Gdiplus::Graphics& g, float x, float y,
 
   const float h_tone = ScaleDpiF(68.0f, dpi_);
   Gdiplus::RectF tone_card(x, y, w, h_tone);
-  FillRoundedRect(g, tone_card, card_r, palette_.card_bg);
-  StrokeRoundedRect(g, tone_card, card_r, palette_.card_border, 1.0f);
+  DrawCardBox(g, tone_card, card_r, palette_);
   draw_toggle_row(y, h_tone, L10nKey::kSettingsOrthographyModernToneTitle,
                   L10nKey::kSettingsOrthographyModernToneDescription,
                   model_.modern_tone, HitTargetKind::kToggleModernTone);
 
   // Section 2: Non-Vietnamese Words
   y = tone_card.GetBottom() + ScaleDpiF(14.0f, dpi_);
-  DrawTextLeft(
+  DrawUiText(
       g, Localized(model_.language, L10nKey::kSettingsEnglishHeader), hdr_font,
       palette_.text_secondary,
       Gdiplus::RectF(x + ScaleDpiF(4.0f, dpi_), y, w, ScaleDpiF(20.0f, dpi_)));
@@ -773,8 +737,7 @@ void SettingsWindow::PaintCorrectionPane(Gdiplus::Graphics& g, float x, float y,
 
   const float h_eng = ScaleDpiF(74.0f, dpi_);
   Gdiplus::RectF eng_card(x, y, w, h_eng);
-  FillRoundedRect(g, eng_card, card_r, palette_.card_bg);
-  StrokeRoundedRect(g, eng_card, card_r, palette_.card_border, 1.0f);
+  DrawCardBox(g, eng_card, card_r, palette_);
   draw_toggle_row(y, h_eng, L10nKey::kSettingsEnglishRestoreInvalidTitle,
                   L10nKey::kSettingsEnglishRestoreInvalidDescription,
                   model_.restore_invalid_words,
@@ -782,7 +745,7 @@ void SettingsWindow::PaintCorrectionPane(Gdiplus::Graphics& g, float x, float y,
 
   // Section 3: Spelling & Diphthongs
   y = eng_card.GetBottom() + ScaleDpiF(14.0f, dpi_);
-  DrawTextLeft(
+  DrawUiText(
       g, Localized(model_.language, L10nKey::kSettingsCorrectionHeader),
       hdr_font, palette_.text_secondary,
       Gdiplus::RectF(x + ScaleDpiF(4.0f, dpi_), y, w, ScaleDpiF(20.0f, dpi_)));
@@ -790,8 +753,7 @@ void SettingsWindow::PaintCorrectionPane(Gdiplus::Graphics& g, float x, float y,
 
   const float h_row = ScaleDpiF(64.0f, dpi_);
   Gdiplus::RectF corr_card(x, y, w, h_row * 3.0f);
-  FillRoundedRect(g, corr_card, card_r, palette_.card_bg);
-  StrokeRoundedRect(g, corr_card, card_r, palette_.card_border, 1.0f);
+  DrawCardBox(g, corr_card, card_r, palette_);
 
   draw_toggle_row(y, h_row, L10nKey::kSettingsCorrectionUoHornTitle,
                   L10nKey::kSettingsCorrectionUoHornDescription, model_.uo_horn,
@@ -823,7 +785,7 @@ void SettingsWindow::PaintAdvancedPane(Gdiplus::Graphics& g, float x, float y,
   const float card_r = ScaleDpiF(8.0f, dpi_);
   const float pad = ScaleDpiF(16.0f, dpi_);
 
-  DrawTextLeft(
+  DrawUiText(
       g, Localized(model_.language, L10nKey::kSettingsAdvancedHeader), hdr_font,
       palette_.text_secondary,
       Gdiplus::RectF(x + ScaleDpiF(4.0f, dpi_), y, w, ScaleDpiF(20.0f, dpi_)));
@@ -831,22 +793,21 @@ void SettingsWindow::PaintAdvancedPane(Gdiplus::Graphics& g, float x, float y,
 
   const float card_h = ScaleDpiF(86.0f, dpi_);
   Gdiplus::RectF card(x, y, w, card_h);
-  FillRoundedRect(g, card, card_r, palette_.card_bg);
-  StrokeRoundedRect(g, card, card_r, palette_.card_border, 1.0f);
+  DrawCardBox(g, card, card_r, palette_);
 
   const float text_w = w - pad * 2.0f - ScaleDpiF(96.0f, dpi_);
-  DrawTextLeft(
+  DrawUiText(
       g, Localized(model_.language, L10nKey::kSettingsAdvancedBufferSizeTitle),
       row_title_font, palette_.text_primary,
       Gdiplus::RectF(x + pad, y + ScaleDpiF(12.0f, dpi_), text_w,
                      ScaleDpiF(20.0f, dpi_)));
-  DrawTextLeft(g,
-               Localized(model_.language,
-                         L10nKey::kSettingsAdvancedBufferSizeDescription),
-               desc_font, palette_.text_secondary,
-               Gdiplus::RectF(x + pad, y + ScaleDpiF(34.0f, dpi_), text_w,
-                              ScaleDpiF(46.0f, dpi_)),
-               /*wrap=*/true);
+  DrawUiText(g,
+             Localized(model_.language,
+                       L10nKey::kSettingsAdvancedBufferSizeDescription),
+             desc_font, palette_.text_secondary,
+             Gdiplus::RectF(x + pad, y + ScaleDpiF(34.0f, dpi_), text_w,
+                            ScaleDpiF(46.0f, dpi_)),
+             TextAlign::kLeft, /*wrap=*/true);
 
   const float box_w = ScaleDpiF(78.0f, dpi_);
   const float box_h = ScaleDpiF(28.0f, dpi_);
@@ -892,8 +853,8 @@ void SettingsWindow::ShowLanguageMenu() {
       menu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD | TPM_NONOTIFY, pt.x,
       pt.y, hwnd_, nullptr));
   DestroyMenu(menu);
-  if (cmd >= 1 && cmd <= 3 && callbacks_.on_select_language) {
-    callbacks_.on_select_language(langs[cmd - 1]);
+  if (cmd >= 1 && cmd <= 3) {
+    delegate_.OnSettingsSelectLanguage(langs[cmd - 1]);
   }
 }
 
@@ -916,8 +877,8 @@ void SettingsWindow::ShowStyleMenu() {
       menu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD | TPM_NONOTIFY, pt.x,
       pt.y, hwnd_, nullptr));
   DestroyMenu(menu);
-  if (cmd >= 1 && cmd <= 4 && callbacks_.on_select_style) {
-    callbacks_.on_select_style(styles[cmd - 1]);
+  if (cmd >= 1 && cmd <= 4) {
+    delegate_.OnSettingsSelectStyle(styles[cmd - 1]);
   }
 }
 
@@ -951,50 +912,36 @@ void SettingsWindow::HandleClick(HitTargetKind target) {
       }
       break;
     case HitTargetKind::kToggleLaunchAtLogin:
-      if (callbacks_.on_set_launch_at_login) {
-        callbacks_.on_set_launch_at_login(!model_.launch_at_login);
-      }
+      delegate_.OnSettingsSetLaunchAtLogin(!model_.launch_at_login);
       break;
     case HitTargetKind::kToggleAutoCheck:
-      if (callbacks_.on_set_auto_check_updates) {
-        callbacks_.on_set_auto_check_updates(!model_.auto_check_updates);
-      }
+      delegate_.OnSettingsSetAutoCheckUpdates(!model_.auto_check_updates);
       break;
     case HitTargetKind::kButtonDownloadUpdate:
-      if (callbacks_.on_download_update) callbacks_.on_download_update();
+      delegate_.OnSettingsDownloadUpdate();
       break;
     case HitTargetKind::kButtonCheckUpdates:
-      if (!model_.is_checking_updates && callbacks_.on_check_updates_now) {
-        callbacks_.on_check_updates_now();
+      if (!model_.is_checking_updates) {
+        delegate_.OnSettingsCheckUpdatesNow();
       }
       break;
     case HitTargetKind::kLinkManualDownload:
-      if (callbacks_.on_open_releases_page) callbacks_.on_open_releases_page();
+      delegate_.OnSettingsOpenReleasesPage();
       break;
     case HitTargetKind::kToggleModernTone:
-      if (callbacks_.on_set_modern_tone) {
-        callbacks_.on_set_modern_tone(!model_.modern_tone);
-      }
+      delegate_.OnSettingsSetModernTone(!model_.modern_tone);
       break;
     case HitTargetKind::kToggleRestoreInvalid:
-      if (callbacks_.on_set_restore_invalid) {
-        callbacks_.on_set_restore_invalid(!model_.restore_invalid_words);
-      }
+      delegate_.OnSettingsSetRestoreInvalid(!model_.restore_invalid_words);
       break;
     case HitTargetKind::kToggleUoHorn:
-      if (callbacks_.on_set_uo_horn) {
-        callbacks_.on_set_uo_horn(!model_.uo_horn);
-      }
+      delegate_.OnSettingsSetUoHorn(!model_.uo_horn);
       break;
     case HitTargetKind::kToggleNgToNgh:
-      if (callbacks_.on_set_ng_to_ngh) {
-        callbacks_.on_set_ng_to_ngh(!model_.ng_to_ngh);
-      }
+      delegate_.OnSettingsSetNgToNgh(!model_.ng_to_ngh);
       break;
     case HitTargetKind::kToggleNghToNg:
-      if (callbacks_.on_set_ngh_to_ng) {
-        callbacks_.on_set_ngh_to_ng(!model_.ngh_to_ng);
-      }
+      delegate_.OnSettingsSetNghToNg(!model_.ngh_to_ng);
       break;
     case HitTargetKind::kNone:
       break;
@@ -1122,9 +1069,8 @@ LRESULT SettingsWindow::HandleMessage(UINT msg, WPARAM wparam, LPARAM lparam) {
             SetWindowTextW(edit_buffer_size_, std::to_wstring(clamped).c_str());
             updating_controls_ = false;
           }
-          if (clamped != model_.max_buffer_size &&
-              callbacks_.on_set_max_buffer_size) {
-            callbacks_.on_set_max_buffer_size(clamped);
+          if (clamped != model_.max_buffer_size) {
+            delegate_.OnSettingsSetMaxBufferSize(clamped);
           }
         }
         return 0;
@@ -1142,9 +1088,7 @@ LRESULT SettingsWindow::HandleMessage(UINT msg, WPARAM wparam, LPARAM lparam) {
         const int32_t next =
             std::clamp(model_.max_buffer_size + step, model_.min_buffer_size,
                        model_.max_allowed_buffer_size);
-        if (callbacks_.on_set_max_buffer_size) {
-          callbacks_.on_set_max_buffer_size(next);
-        }
+        delegate_.OnSettingsSetMaxBufferSize(next);
         return 1;  // Suppress default +/-1 increment.
       }
       break;
