@@ -265,11 +265,12 @@ final class InputSourceManager: ObservableObject {
         let filter: CFDictionary = [
             kTISPropertyInputSourceID as String: okeyTreInputSourceID,
         ] as CFDictionary
+        invalidateLocalHIToolboxInputSourceState()
         let existing = (TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource]) ?? []
         guard existing.isEmpty else {
             return
         }
-        clearInputSourcePasteboardCaches()
+        clearInputSourcePasteboardCaches(includeModificationDate: false)
         invalidateLocalHIToolboxInputSourceState()
         _ = TISRegisterInputSource(systemInstalledURL as CFURL)
         invalidateLocalHIToolboxInputSourceState()
@@ -379,7 +380,11 @@ final class InputSourceManager: ObservableObject {
         // `TextInputMenuAgent` so its Mach connection port is ready immediately.
         ensureServerProcessRunning(bundleURL: resolvedBundleURL)
 
-        clearInputSourcePasteboardCaches()
+        // Only clear enabled/UI-order pasteboards here; never clear
+        // `AppleIntlFileCacheModificationDatePasteboard` after `TISRegisterInputSource`, or
+        // sandboxed processes receiving the notifications below will rebuild `IntlDataCache`
+        // without `/Library/Input Methods/OKeyTre.app`.
+        clearInputSourcePasteboardCaches(includeModificationDate: false)
         invalidateLocalHIToolboxInputSourceState()
         CFPreferencesAppSynchronize("com.apple.HIToolbox" as CFString)
         CFPreferencesAppSynchronize("com.apple.inputsources" as CFString)
@@ -604,8 +609,13 @@ final class InputSourceManager: ObservableObject {
         return names
     }
 
-    private nonisolated static func clearInputSourcePasteboardCaches() {
+    private nonisolated static func clearInputSourcePasteboardCaches(
+        includeModificationDate: Bool = true
+    ) {
         for name in inputSourceCachePasteboardNames {
+            if !includeModificationDate && name == "AppleIntlFileCacheModificationDatePasteboard" {
+                continue
+            }
             NSPasteboard(name: NSPasteboard.Name(name)).clearContents()
         }
     }
