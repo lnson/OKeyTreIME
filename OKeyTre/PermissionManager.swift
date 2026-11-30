@@ -69,6 +69,7 @@ final class PermissionManager: ObservableObject {
     static let shared = PermissionManager()
 
     nonisolated static let lastRegisteredCDHashDefaultsKey = "lastRegisteredAccessibilityCDHash"
+    nonisolated static let lastRegisteredTeamIDDefaultsKey = "lastRegisteredAccessibilityTeamID"
 
     private nonisolated static let probeBundleIds = [
         "com.apple.dock",
@@ -179,8 +180,9 @@ final class PermissionManager: ObservableObject {
         }
     }
 
-    /// Determines whether an untrusted ad-hoc build has changed `CDHash` since Accessibility
-    /// was last registered/granted, requiring `/usr/bin/tccutil reset Accessibility <bundleId>`
+    /// Determines whether an untrusted build has changed signing identity since Accessibility
+    /// was last registered/granted (e.g. a new ad-hoc `CDHash`, or an upgrade from an ad-hoc
+    /// build to a Team-signed build), requiring `/usr/bin/tccutil reset Accessibility <bundleId>`
     /// to clear macOS TCC's stale old-version row (which otherwise stays visually stuck ON).
     nonisolated static func shouldResetStaleAdHocTCC(
         identity: CodeSigningIdentity?,
@@ -194,18 +196,20 @@ final class PermissionManager: ObservableObject {
         }
 
         if isTrusted {
-            if userDefaults.string(forKey: lastRegisteredCDHashDefaultsKey) != identity.cdHashHex {
-                userDefaults.set(identity.cdHashHex, forKey: lastRegisteredCDHashDefaultsKey)
-            }
-            return false
-        }
-
-        guard identity.isAdHocSigned else {
+            recordRegisteredSignatureIfNeeded(identity: identity, userDefaults: userDefaults)
             return false
         }
 
         let previousCDHash = userDefaults.string(forKey: lastRegisteredCDHashDefaultsKey)
-        return previousCDHash != identity.cdHashHex
+        if identity.isAdHocSigned {
+            return previousCDHash != identity.cdHashHex
+        }
+
+        guard let previousCDHash, previousCDHash != identity.cdHashHex else {
+            return false
+        }
+        let previousTeamID = userDefaults.string(forKey: lastRegisteredTeamIDDefaultsKey)
+        return previousTeamID != identity.teamIdentifier
     }
 
     nonisolated static func recordRegisteredSignatureIfNeeded(
@@ -215,6 +219,13 @@ final class PermissionManager: ObservableObject {
         guard let identity, !identity.cdHashHex.isEmpty else { return }
         if userDefaults.string(forKey: lastRegisteredCDHashDefaultsKey) != identity.cdHashHex {
             userDefaults.set(identity.cdHashHex, forKey: lastRegisteredCDHashDefaultsKey)
+        }
+        if let teamID = identity.teamIdentifier, !teamID.isEmpty {
+            if userDefaults.string(forKey: lastRegisteredTeamIDDefaultsKey) != teamID {
+                userDefaults.set(teamID, forKey: lastRegisteredTeamIDDefaultsKey)
+            }
+        } else if userDefaults.object(forKey: lastRegisteredTeamIDDefaultsKey) != nil {
+            userDefaults.removeObject(forKey: lastRegisteredTeamIDDefaultsKey)
         }
     }
 
@@ -234,7 +245,7 @@ final class PermissionManager: ObservableObject {
         }
 
         tccResetRunner(identity.bundleIdentifier)
-        userDefaults.set(identity.cdHashHex, forKey: lastRegisteredCDHashDefaultsKey)
+        recordRegisteredSignatureIfNeeded(identity: identity, userDefaults: userDefaults)
         return true
     }
 
@@ -376,13 +387,17 @@ final class PermissionManager: ObservableObject {
         probePids: [pid_t],
         includeTapProbe: Bool
     ) -> Bool {
-        guard canQuerySystemAccessibility(pids: probePids) else {
-            return false
+        if canQuerySystemAccessibility(pids: probePids) {
+            return !includeTapProbe || canCreateActiveKeyTap()
         }
-        if includeTapProbe && !canCreateActiveKeyTap() {
-            return false
+        // After a `tccutil reset` + re-grant while this process is already running, Dock/HIServices
+        // can continue caching the earlier denied status for our PID even though `tccd` and
+        // `WindowServer` now allow us. Only probe `CGEvent.tapCreate` when `AXIsProcessTrusted()`
+        // is already `true` so we never trigger a system dialog on an untrusted process.
+        if includeTapProbe && AXIsProcessTrusted() {
+            return canCreateActiveKeyTap()
         }
-        return true
+        return false
     }
 
     private nonisolated static func canCreateActiveKeyTap() -> Bool {

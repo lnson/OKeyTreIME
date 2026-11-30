@@ -889,7 +889,7 @@ struct OKeyTreTests {
         #expect(viBundle?.localizedString(forKey: "CFBundleDisplayName", value: nil, table: "InfoPlist") == "Bàn phím tiếng Việt")
     }
 
-    @Test("PermissionManager resets stale TCC only once per ad-hoc CDHash change and skips Team-signed builds")
+    @Test("PermissionManager resets stale TCC on ad-hoc changes and ad-hoc-to-Team upgrades, but skips same-Team builds")
     func testAdHocTCCResetOnBinaryChange() {
         let suiteName = "com.okeytre.tests.tcc.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
@@ -907,13 +907,27 @@ struct OKeyTreTests {
             cdHashHex: "2222bbbb",
             teamIdentifier: nil
         )
-        let teamSigned = CodeSigningIdentity(
+        let teamSignedV1 = CodeSigningIdentity(
             bundleIdentifier: "com.okeytre.OKeyTre",
             cdHashHex: "3333cccc",
             teamIdentifier: "TEAM123456"
         )
+        let teamSignedV2 = CodeSigningIdentity(
+            bundleIdentifier: "com.okeytre.OKeyTre",
+            cdHashHex: "5555eeee",
+            teamIdentifier: "TEAM123456"
+        )
 
-        // 1. First launch / upgrade from pre-tracking v0.1 resets stale TCC once and records hash
+        // 0. Fresh Team-signed install (no prior recorded hash) never triggers tccutil reset
+        let didResetFreshTeam = PermissionManager.resetStaleAdHocAccessibilityIfNeeded(
+            identity: teamSignedV1,
+            userDefaults: defaults,
+            tccResetRunner: { resetCalls.append($0) }
+        )
+        #expect(didResetFreshTeam == false)
+        #expect(resetCalls.isEmpty)
+
+        // 1. First launch / upgrade from pre-tracking v0.1 ad-hoc resets stale TCC once and records hash
         let didResetV1 = PermissionManager.resetStaleAdHocAccessibilityIfNeeded(
             identity: v1AdHoc,
             userDefaults: defaults,
@@ -942,16 +956,33 @@ struct OKeyTreTests {
         #expect(resetCalls == ["com.okeytre.OKeyTre", "com.okeytre.OKeyTre"])
         #expect(defaults.string(forKey: PermissionManager.lastRegisteredCDHashDefaultsKey) == "2222bbbb")
 
-        // 4. Team-signed builds (Apple Development / Developer ID) never trigger tccutil reset
-        let didResetTeam = PermissionManager.resetStaleAdHocAccessibilityIfNeeded(
-            identity: teamSigned,
+        // 4. Upgrading from an ad-hoc build to a Team-signed build resets the stale ad-hoc TCC row once
+        let didResetAdHocToTeam = PermissionManager.resetStaleAdHocAccessibilityIfNeeded(
+            identity: teamSignedV1,
             userDefaults: defaults,
             tccResetRunner: { resetCalls.append($0) }
         )
-        #expect(didResetTeam == false)
-        #expect(resetCalls.count == 2)
+        #expect(didResetAdHocToTeam == true)
+        #expect(resetCalls.count == 3)
+        #expect(defaults.string(forKey: PermissionManager.lastRegisteredCDHashDefaultsKey) == "3333cccc")
+        #expect(defaults.string(forKey: PermissionManager.lastRegisteredTeamIDDefaultsKey) == "TEAM123456")
 
-        // 5. Already-trusted build updates stored CDHash without resetting
+        // 5. Re-checking the same Team-signed build or upgrading within the same Team ID does NOT reset
+        let didResetSameTeamV1 = PermissionManager.resetStaleAdHocAccessibilityIfNeeded(
+            identity: teamSignedV1,
+            userDefaults: defaults,
+            tccResetRunner: { resetCalls.append($0) }
+        )
+        let didResetTeamV2 = PermissionManager.resetStaleAdHocAccessibilityIfNeeded(
+            identity: teamSignedV2,
+            userDefaults: defaults,
+            tccResetRunner: { resetCalls.append($0) }
+        )
+        #expect(didResetSameTeamV1 == false)
+        #expect(didResetTeamV2 == false)
+        #expect(resetCalls.count == 3)
+
+        // 6. Already-trusted build updates stored CDHash without resetting
         let shouldResetTrusted = PermissionManager.shouldResetStaleAdHocTCC(
             identity: CodeSigningIdentity(
                 bundleIdentifier: "com.okeytre.OKeyTre",
@@ -963,8 +994,9 @@ struct OKeyTreTests {
         )
         #expect(shouldResetTrusted == false)
         #expect(defaults.string(forKey: PermissionManager.lastRegisteredCDHashDefaultsKey) == "4444dddd")
+        #expect(defaults.string(forKey: PermissionManager.lastRegisteredTeamIDDefaultsKey) == nil)
 
-        // 6. Live test-host binary exposes a valid CodeSigningIdentity
+        // 7. Live test-host binary exposes a valid CodeSigningIdentity
         let current = CodeSigningIdentity.current()
         #expect(current != nil)
         #expect(current?.cdHashHex.isEmpty == false)
