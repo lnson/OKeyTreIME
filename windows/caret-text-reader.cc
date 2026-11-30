@@ -64,6 +64,118 @@ std::wstring_view TrimAfterToCurrentLine(std::wstring_view text) {
   return pos == std::wstring_view::npos ? text : text.substr(0, pos);
 }
 
+bool IsEmptyCaretContainerText(std::wstring_view text) noexcept {
+  for (wchar_t ch : text) {
+    if (!IsCaretWordBoundary(static_cast<uint16_t>(ch))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+std::wstring_view TrimNewlines(std::wstring_view text) noexcept {
+  while (!text.empty() && (text.front() == L'\r' || text.front() == L'\n')) {
+    text.remove_prefix(1);
+  }
+  while (!text.empty() && (text.back() == L'\r' || text.back() == L'\n')) {
+    text.remove_suffix(1);
+  }
+  return text;
+}
+
+bool HasEmptyEditorClassToken(std::wstring_view class_name,
+                              bool include_leaf_classes) noexcept {
+  size_t pos = 0;
+  while (pos < class_name.size()) {
+    while (pos < class_name.size() && class_name[pos] <= L' ') {
+      ++pos;
+    }
+    const size_t start = pos;
+    while (pos < class_name.size() && class_name[pos] > L' ') {
+      ++pos;
+    }
+    if (pos == start) break;
+    const std::wstring_view token = class_name.substr(start, pos - start);
+    if (token == L"ql-blank" || token == L"is-editor-empty" ||
+        token == L"ck-placeholder" ||
+        (include_leaf_classes && token == L"is-empty")) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool HasEmptyEditorClassName(IUIAutomationElement* element,
+                             bool include_leaf_classes) {
+  if (element == nullptr) return false;
+  BSTR cls = nullptr;
+  const auto free_cls = absl::MakeCleanup([&cls]() { SysFreeString(cls); });
+  if (FAILED(element->get_CurrentClassName(&cls)) || cls == nullptr) {
+    return false;
+  }
+  return HasEmptyEditorClassToken(BstrView(cls), include_leaf_classes);
+}
+
+bool MatchesElementPlaceholder(IUIAutomationElement* element,
+                               std::wstring_view text) {
+  const std::wstring_view trimmed = TrimNewlines(text);
+  if (element == nullptr || trimmed.empty()) return false;
+
+  BSTR name = nullptr;
+  const auto free_name = absl::MakeCleanup([&name]() { SysFreeString(name); });
+  if (SUCCEEDED(element->get_CurrentName(&name)) && name != nullptr &&
+      TrimNewlines(BstrView(name)) == trimmed) {
+    return true;
+  }
+
+  BSTR help = nullptr;
+  const auto free_help = absl::MakeCleanup([&help]() { SysFreeString(help); });
+  if (SUCCEEDED(element->get_CurrentHelpText(&help)) && help != nullptr &&
+      TrimNewlines(BstrView(help)) == trimmed) {
+    return true;
+  }
+  return false;
+}
+
+bool IsElementLogicallyEmpty(IUIAutomation* automation,
+                             IUIAutomationElement* focused) {
+  // 1. Check DOM class names exposed by Chromium/Edge/Electron (e.g. Quill's
+  //    `ql-blank` in Google Gemini/Slack, ProseMirror's `is-editor-empty` in
+  //    Claude/Linear, CKEditor's `ck-placeholder`).
+  if (HasEmptyEditorClassName(focused, /*include_leaf_classes=*/false)) {
+    return true;
+  }
+  ComPtr<IUIAutomationTreeWalker> walker;
+  if (automation != nullptr &&
+      SUCCEEDED(automation->get_RawViewWalker(&walker)) && walker != nullptr) {
+    ComPtr<IUIAutomationElement> parent;
+    if (SUCCEEDED(walker->GetParentElement(focused, &parent)) &&
+        parent != nullptr &&
+        HasEmptyEditorClassName(parent.Get(), /*include_leaf_classes=*/false)) {
+      return true;
+    }
+  }
+
+  // 2. If the focused element exposes ValuePattern and its value is empty or
+  //    mirrors its placeholder name/help text, any text seen in TextPattern
+  //    comes from CSS ::before/::after placeholders or adjacent DOM nodes.
+  ComPtr<IUIAutomationValuePattern> value_pattern;
+  if (SUCCEEDED(focused->GetCurrentPatternAs(UIA_ValuePatternId,
+                                             IID_PPV_ARGS(&value_pattern))) &&
+      value_pattern != nullptr) {
+    BSTR val = nullptr;
+    const auto free_val = absl::MakeCleanup([&val]() { SysFreeString(val); });
+    if (SUCCEEDED(value_pattern->get_CurrentValue(&val))) {
+      const std::wstring_view view = BstrView(val);
+      if (IsEmptyCaretContainerText(view) ||
+          MatchesElementPlaceholder(focused, view)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 bool IsElementReadOnly(IUIAutomationElement* element) {
   VARIANT val;
   VariantInit(&val);
@@ -261,14 +373,17 @@ std::optional<SurroundingWord> CaretTextReader::ReadViaUIAutomationOnWorker(
   }
 
   if (IsElementReadOnly(focused.Get())) return std::nullopt;
+  if (IsElementLogicallyEmpty(automation, focused.Get())) return std::nullopt;
 
   // Prefer TextPattern2::GetCaretRange (supported by Chromium, Edge, Electron,
   // VS Code, Word, Win11 Notepad, WinUI, WPF).
   ComPtr<IUIAutomationTextRange> caret_range;
+  ComPtr<IUIAutomationTextRange> doc_range;
   ComPtr<IUIAutomationTextPattern2> text_pattern2;
   if (SUCCEEDED(focused->GetCurrentPatternAs(UIA_TextPattern2Id,
                                              IID_PPV_ARGS(&text_pattern2))) &&
       text_pattern2 != nullptr) {
+    text_pattern2->get_DocumentRange(&doc_range);
     BOOL is_active = FALSE;
     if (SUCCEEDED(text_pattern2->GetCaretRange(&is_active, &caret_range)) &&
         !is_active) {
@@ -281,6 +396,9 @@ std::optional<SurroundingWord> CaretTextReader::ReadViaUIAutomationOnWorker(
     if (SUCCEEDED(focused->GetCurrentPatternAs(UIA_TextPatternId,
                                                IID_PPV_ARGS(&text_pattern))) &&
         text_pattern != nullptr) {
+      if (doc_range == nullptr) {
+        text_pattern->get_DocumentRange(&doc_range);
+      }
       ComPtr<IUIAutomationTextRangeArray> selection;
       if (SUCCEEDED(text_pattern->GetSelection(&selection)) &&
           selection != nullptr) {
@@ -294,6 +412,13 @@ std::optional<SurroundingWord> CaretTextReader::ReadViaUIAutomationOnWorker(
 
   if (caret_range == nullptr) return std::nullopt;
 
+  ComPtr<IUIAutomationElement> enclosing;
+  if (SUCCEEDED(caret_range->GetEnclosingElement(&enclosing)) &&
+      enclosing != nullptr &&
+      HasEmptyEditorClassName(enclosing.Get(), /*include_leaf_classes=*/true)) {
+    return std::nullopt;
+  }
+
   // Never seed when text is currently selected (the incoming keystroke will
   // replace the selection rather than editing within it).
   int endpoint_cmp = 0;
@@ -304,10 +429,9 @@ std::optional<SurroundingWord> CaretTextReader::ReadViaUIAutomationOnWorker(
     return std::nullopt;
   }
 
-  // Expand backwards from the caret first. If there is no word character
-  // immediately preceding the caret (empty webview, after space/newline, or
-  // after a rich-text sentinel like U+200B / U+FFFC), stop immediately so we
-  // never seed placeholder text or trailing DOM sentinels.
+  // Expand backwards from the caret first, clamped to the focused element's
+  // document range so Chromium UIA never walks into preceding DOM elements or
+  // CSS ::before placeholders.
   ComPtr<IUIAutomationTextRange> before_range;
   if (FAILED(caret_range->Clone(&before_range)) || before_range == nullptr) {
     return std::nullopt;
@@ -320,6 +444,17 @@ std::optional<SurroundingWord> CaretTextReader::ReadViaUIAutomationOnWorker(
   before_range->MoveEndpointByUnit(TextPatternRangeEndpoint_Start,
                                    TextUnit_Character, -kWindowRadiusChars,
                                    &moved_before);
+  if (doc_range != nullptr) {
+    int doc_cmp = 0;
+    if (SUCCEEDED(before_range->CompareEndpoints(
+            TextPatternRangeEndpoint_Start, doc_range.Get(),
+            TextPatternRangeEndpoint_Start, &doc_cmp)) &&
+        doc_cmp < 0) {
+      before_range->MoveEndpointByRange(TextPatternRangeEndpoint_Start,
+                                        doc_range.Get(),
+                                        TextPatternRangeEndpoint_Start);
+    }
+  }
 
   BSTR before_bstr = nullptr;
   const auto free_before =
@@ -329,7 +464,8 @@ std::optional<SurroundingWord> CaretTextReader::ReadViaUIAutomationOnWorker(
     before = TrimBeforeToCurrentLine(BstrView(before_bstr));
   }
   if (before.empty() ||
-      IsCaretWordBoundary(static_cast<uint16_t>(before.back()))) {
+      IsCaretWordBoundary(static_cast<uint16_t>(before.back())) ||
+      MatchesElementPlaceholder(focused.Get(), before)) {
     return std::nullopt;
   }
 
@@ -349,6 +485,17 @@ std::optional<SurroundingWord> CaretTextReader::ReadViaUIAutomationOnWorker(
     after_range->MoveEndpointByUnit(TextPatternRangeEndpoint_End,
                                     TextUnit_Character, kWindowRadiusChars,
                                     &moved_after);
+    if (doc_range != nullptr) {
+      int doc_cmp = 0;
+      if (SUCCEEDED(after_range->CompareEndpoints(
+              TextPatternRangeEndpoint_End, doc_range.Get(),
+              TextPatternRangeEndpoint_End, &doc_cmp)) &&
+          doc_cmp > 0) {
+        after_range->MoveEndpointByRange(TextPatternRangeEndpoint_End,
+                                         doc_range.Get(),
+                                         TextPatternRangeEndpoint_End);
+      }
+    }
 
     if (SUCCEEDED(after_range->GetText(kWindowRadiusChars, &after_bstr))) {
       after = TrimAfterToCurrentLine(BstrView(after_bstr));
