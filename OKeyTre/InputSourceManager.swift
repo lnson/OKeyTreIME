@@ -277,6 +277,17 @@ final class InputSourceManager: ObservableObject {
         postInputSourceChangedNotifications(didSelect: false)
     }
 
+    /// Re-verifies `IntlDataCache` registration after LaunchServices finishes its asynchronous
+    /// post-install database update (which can otherwise race and drop the newly installed bundle).
+    static func schedulePostLaunchRegistrationChecks() {
+        guard !ProcessInfo.isAutomatedEnvironment else { return }
+        for delay in [5.0, 12.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                ensureRegisteredIfInstalled()
+            }
+        }
+    }
+
     /// Registers `/Library/Input Methods/OKeyTre.app` with Carbon TIS (updating
     /// `com.apple.IntlDataCache.le.kbdx` in-place via `kIntlFCForceUpdate`), requests macOS's
     /// native Input Source enablement when not yet consented, ensures the canonical `IMKServer`

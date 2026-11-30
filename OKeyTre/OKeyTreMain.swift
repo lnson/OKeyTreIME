@@ -390,6 +390,7 @@ final class OKeyTreAppDelegate: NSObject, NSApplicationDelegate {
         imkServer = IMKServer(name: connectionName, bundleIdentifier: bundleID)
 
         InputSourceManager.ensureRegisteredIfInstalled()
+        InputSourceManager.schedulePostLaunchRegistrationChecks()
         _ = InputSourceManager.shared
         _ = KeyTapManager.shared
 
