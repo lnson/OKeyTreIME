@@ -30,7 +30,7 @@ function Get-CurrentWindowsVersion {
             return $Matches[1]
         }
     }
-    return "0.3.3"
+    return "0.3.4"
 }
 
 $RawVersion = if ($Version) { $Version } else { Get-CurrentWindowsVersion }
