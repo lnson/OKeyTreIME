@@ -9,8 +9,8 @@
 
 [CmdletBinding()]
 param(
-    [string]$PackageName = "lnson.OKeyTre",
-    [string]$Publisher = "CN=lnson",
+    [string]$PackageName = "38358sle.OKeyTre",
+    [string]$Publisher = "CN=0EE25DE4-552F-47F1-84C1-F5A471D031AC",
     [string]$PublisherDisplayName = "lnson",
     [string]$FlexBisonDir,
     [string]$SignCertThumbprint,
