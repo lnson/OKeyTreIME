@@ -362,10 +362,12 @@ int App::Run() {
   key_hook_->Start();
 
   SetTimer(hidden_hwnd_, kTimerPollLayout, kLayoutPollIntervalMs, nullptr);
+#ifndef OKT_STORE_BUILD
   SetTimer(hidden_hwnd_, kTimerInitialUpdateCheck, kInitialUpdateDelayMs,
            nullptr);
   SetTimer(hidden_hwnd_, kTimerPeriodicUpdateCheck, kPeriodicUpdateIntervalMs,
            nullptr);
+#endif
 
   if (launch_showcase_mode != ShowcaseMode::kNone) {
     ShowShowcase(launch_showcase_mode);

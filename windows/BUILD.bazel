@@ -7,6 +7,11 @@ package(default_visibility = ["//visibility:public"])
 
 WIN_ONLY = ["@platforms//os:windows"]
 
+config_setting(
+    name = "store_build",
+    define_values = {"okeytre_store": "true"},
+)
+
 # ---------------------------------------------------------------------------
 # 1. Windows Core Logic & Unit Tests
 # ---------------------------------------------------------------------------
@@ -205,6 +210,11 @@ WINDOWS_COPTS = [
     "/DNTDDI_VERSION=0x0A000008",
 ]
 
+WINDOWS_STORE_COPTS = select({
+    ":store_build": ["/DOKT_STORE_BUILD"],
+    "//conditions:default": [],
+})
+
 cc_library(
     name = "okeytre_win_ui",
     srcs = [
@@ -232,7 +242,7 @@ cc_library(
         "ui-theme.h",
         "update-manager.h",
     ],
-    copts = WINDOWS_COPTS,
+    copts = WINDOWS_COPTS + WINDOWS_STORE_COPTS,
     target_compatible_with = WIN_ONLY,
     deps = [
         ":app_version",
@@ -255,7 +265,7 @@ cc_binary(
     name = "OKeyTre",
     srcs = ["main.cc"],
     additional_linker_inputs = [":okeytre_resources"],
-    copts = WINDOWS_COPTS,
+    copts = WINDOWS_COPTS + WINDOWS_STORE_COPTS,
     linkopts = [
         "/SUBSYSTEM:WINDOWS",
         "/ENTRY:wWinMainCRTStartup",

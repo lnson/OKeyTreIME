@@ -4,6 +4,7 @@
 #include "windows/launch-at-login.h"
 
 #include <windows.h>
+#include <shellapi.h>
 
 #include <string>
 
@@ -11,6 +12,7 @@
 
 namespace okeytre::win {
 
+#ifndef OKT_STORE_BUILD
 namespace {
 
 constexpr wchar_t kRunSubKey[] =
@@ -33,11 +35,17 @@ std::wstring GetCurrentExecutableQuotedPath() {
 }
 
 }  // namespace
+#endif  // !OKT_STORE_BUILD
 
 LaunchAtLoginManager::LaunchAtLoginManager(SettingsStore& settings)
     : settings_(settings) {}
 
 bool LaunchAtLoginManager::IsEnabled() const {
+#ifdef OKT_STORE_BUILD
+  // In MSIX Store builds, startup execution is controlled by Windows via the
+  // `<uap5:StartupTask>` declaration in AppxManifest.xml.
+  return false;
+#else
   HKEY hkey = nullptr;
   if (RegOpenKeyExW(HKEY_CURRENT_USER, kRunSubKey, 0, KEY_READ, &hkey) !=
       ERROR_SUCCESS) {
@@ -49,11 +57,17 @@ bool LaunchAtLoginManager::IsEnabled() const {
   const LONG rc =
       RegQueryValueExW(hkey, kRunValueName, nullptr, &type, nullptr, &cb_data);
   return rc == ERROR_SUCCESS && type == REG_SZ && cb_data > sizeof(wchar_t);
+#endif
 }
 
 bool LaunchAtLoginManager::SetEnabled(bool enabled) {
   settings_.SetHasConfiguredLaunchAtLogin(true);
-
+#ifdef OKT_STORE_BUILD
+  (void)enabled;
+  ShellExecuteW(nullptr, L"open", L"ms-settings:startupapps", nullptr, nullptr,
+                SW_SHOWNORMAL);
+  return true;
+#else
   HKEY hkey = nullptr;
   if (RegCreateKeyExW(HKEY_CURRENT_USER, kRunSubKey, 0, nullptr, 0, KEY_WRITE,
                       nullptr, &hkey, nullptr) != ERROR_SUCCESS) {
@@ -75,16 +89,20 @@ bool LaunchAtLoginManager::SetEnabled(bool enabled) {
   }
 
   return rc == ERROR_SUCCESS;
+#endif
 }
 
 void LaunchAtLoginManager::EnableByDefaultIfNeeded() {
   if (settings_.GetHasConfiguredLaunchAtLogin()) return;
-
+#ifdef OKT_STORE_BUILD
+  settings_.SetHasConfiguredLaunchAtLogin(true);
+#else
   if (IsEnabled()) {
     settings_.SetHasConfiguredLaunchAtLogin(true);
     return;
   }
   SetEnabled(true);
+#endif
 }
 
 }  // namespace okeytre::win

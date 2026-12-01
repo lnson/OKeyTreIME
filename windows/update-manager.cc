@@ -161,17 +161,25 @@ std::optional<UpdateRelease> UpdateManager::visible_available_release() const {
 }
 
 void UpdateManager::CheckIfDueInBackground() {
+#ifdef OKT_STORE_BUILD
+  return;
+#else
   if (!is_auto_check_enabled_ || is_checking_) return;
   const int64_t last_check = settings_.GetLastUpdateCheckTimestamp();
   const int64_t now = NowUnixSeconds();
   if (last_check > 0 && (now - last_check) < kCheckIntervalSeconds) return;
   StartCheckThread(/*user_initiated=*/false);
+#endif
 }
 
 void UpdateManager::CheckForUpdatesNow() {
+#ifdef OKT_STORE_BUILD
+  return;
+#else
   if (is_checking_) return;
   did_confirm_up_to_date_ = false;
   StartCheckThread(/*user_initiated=*/true);
+#endif
 }
 
 void UpdateManager::StartCheckThread(bool user_initiated) {

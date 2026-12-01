@@ -536,6 +536,7 @@ void SettingsWindow::PaintGeneralPane(Gdiplus::Graphics& g, float x, float y,
                    palette_);
   hit_regions_.push_back({HitTargetKind::kToggleLaunchAtLogin, login_toggle});
 
+#ifndef OKT_STORE_BUILD
   // --- Section 2: Updates ---
   y = sys_card.GetBottom() + ScaleDpiF(20.0f, dpi_);
   DrawUiText(
@@ -676,6 +677,7 @@ void SettingsWindow::PaintGeneralPane(Gdiplus::Graphics& g, float x, float y,
   DrawUiText(g, link_text, link_font, palette_.accent_teal, link_rect,
              TextAlign::kRight);
   hit_regions_.push_back({HitTargetKind::kLinkManualDownload, link_rect});
+#endif  // !OKT_STORE_BUILD
 }
 
 void SettingsWindow::PaintCorrectionPane(Gdiplus::Graphics& g, float x, float y,
