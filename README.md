@@ -29,7 +29,18 @@ Có thể bật/tắt riêng từng quy tắc trong mục **Bỏ dấu & Chính 
 - **macOS**: Tích hợp nguyên bản dưới dạng bộ gõ hệ thống (`InputMethodKit` — biểu tượng **`ÔKT`** trên thanh menu nguồn đầu vào, cài đặt qua trình cài đặt `.pkg` vào `/Library/Input Methods/OKeyTre.app`), hoạt động ngay mà không cần cấp quyền Trợ năng (Accessibility). Hỗ trợ tuỳ chọn **Tích hợp sâu** (cấp quyền Trợ năng khi người dùng chủ động bật) để gõ không gạch chân toàn hệ thống và hỗ trợ trọn vẹn phím mũi tên / chỉnh sửa dòng lệnh trong ứng dụng Terminal.
 - **Windows**: Ứng dụng Win32 C++23 thuần (không phụ thuộc .NET runtime), chạy gọn trên khay hệ thống với giao diện Fluent hỗ trợ chế độ Sáng/Tối, tự động phát hiện bố cục bàn phím hệ thống, đọc văn bản quanh con trỏ qua UI Automation và tự kiểm tra cập nhật.
 
-### 4. Giấy phép
+### 4. Cài đặt
+- **macOS (Homebrew)**:
+  ```zsh
+  brew install --cask lnson/tap/okeytre
+  ```
+- **Windows (Winget)**:
+  ```powershell
+  winget install lnson.OKeyTre
+  ```
+- Hoặc tải bộ cài trực tiếp từ [GitHub Releases](https://github.com/lnson/OKeyTreIME/releases).
+
+### 5. Giấy phép
 Bản quyền (C) 2026 `lnson`. Phân phối theo giấy phép [GNU General Public License v3.0](LICENSE).
 
 ---
@@ -59,7 +70,18 @@ Each rule can be toggled individually under **Tones & Spelling**:
 - **macOS**: Native `InputMethodKit` (`IMKServer`) input source (**`ÔKT`** in the macOS Input Menu, installed via `.pkg` into `/Library/Input Methods/OKeyTre.app`) that works out of the box without Accessibility permissions, plus opt-in **Deep Integration** for underline-free typing across macOS and full arrow-key / command-line editing in Terminal.
 - **Windows**: Native pure C++23 Win32 desktop application (zero .NET runtime dependency) with a system tray icon, Fluent Light/Dark Settings & Feature Showcase windows, Windows UI Automation caret reader, keyboard layout detection, and background update checks.
 
-### 4. Building from Source
+### 4. Installation
+- **macOS (Homebrew)**:
+  ```zsh
+  brew install --cask lnson/tap/okeytre
+  ```
+- **Windows (Winget)**:
+  ```powershell
+  winget install lnson.OKeyTre
+  ```
+- Or download directly from [GitHub Releases](https://github.com/lnson/OKeyTreIME/releases).
+
+### 5. Building from Source
 - **macOS**:
   ```zsh
   bazel test //...
@@ -83,8 +105,8 @@ Each rule can be toggled individually under **Tones & Spelling**:
   bazel build --config=release --features=static_link_msvcrt //:OKeyTreWindows
   ```
 
-### 5. Code Signing
+### 6. Code Signing
 Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). See [CODE_SIGNING.md](CODE_SIGNING.md) for the code signing policy and [Privacy Policy](https://lnson.github.io/OKeyTreIME/#privacy).
 
-### 6. License
+### 7. License
 Copyright (C) 2026 `lnson`. Licensed under the [GNU General Public License v3.0](LICENSE).
