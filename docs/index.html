@@ -654,6 +654,59 @@
       color: var(--ink-muted);
     }
 
+    .cmd-snippet {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 10px;
+      padding: 9px 12px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.86rem;
+      color: var(--ink);
+      overflow-x: auto;
+    }
+
+    .cmd-snippet code {
+      white-space: nowrap;
+      user-select: all;
+      background: transparent;
+      padding: 0;
+      color: var(--bamboo);
+      font-weight: 600;
+    }
+
+    .cmd-copy-btn {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--bg-elevated);
+      color: var(--ink-muted);
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .cmd-copy-btn:hover {
+      border-color: var(--bamboo);
+      color: var(--bamboo);
+    }
+
+    .cmd-copy-btn.copied {
+      background: var(--bamboo);
+      border-color: var(--bamboo);
+      color: #fff;
+    }
+
     /* FAQ */
     .faq-list {
       display: grid;
@@ -1056,11 +1109,20 @@
               <h3 lang="vi">Tải về và chạy bộ cài đặt .pkg</h3>
               <h3 lang="en">Download and run the .pkg installer</h3>
               <p lang="vi">
-                Tải tệp <code>OKeyTre-v*.pkg</code> mới nhất từ trang <a data-release-link="macos" href="https://github.com/lnson/OKeyTreIME/releases">GitHub Releases</a> và mở lên để cài đặt <strong>ÔKêyTre</strong> vào bộ gõ hệ thống macOS (<code>/Library/Input Methods</code>), hoặc cài nhanh qua <strong>Homebrew</strong>: <code>brew install --cask lnson/tap/okeytre</code>.
+                Tải tệp <code>OKeyTre-v*.pkg</code> mới nhất từ trang <a data-release-link="macos" href="https://github.com/lnson/OKeyTreIME/releases">GitHub Releases</a> và mở lên để cài đặt <strong>ÔKêyTre</strong> vào bộ gõ hệ thống macOS (<code>/Library/Input Methods</code>), hoặc cài nhanh qua <strong>Homebrew</strong>:
               </p>
               <p lang="en">
-                Download the latest <code>OKeyTre-v*.pkg</code> from <a data-release-link="macos" href="https://github.com/lnson/OKeyTreIME/releases">GitHub Releases</a> and run the installer to install <strong>ÔKêyTre</strong> into <code>/Library/Input Methods</code>, or install via <strong>Homebrew</strong>: <code>brew install --cask lnson/tap/okeytre</code>.
+                Download the latest <code>OKeyTre-v*.pkg</code> from <a data-release-link="macos" href="https://github.com/lnson/OKeyTreIME/releases">GitHub Releases</a> and run the installer to install <strong>ÔKêyTre</strong> into <code>/Library/Input Methods</code>, or install via <strong>Homebrew</strong>:
               </p>
+              <div class="cmd-snippet">
+                <code>brew install --cask lnson/tap/okeytre</code>
+                <button type="button" class="cmd-copy-btn" data-copy="brew install --cask lnson/tap/okeytre" aria-label="Copy Homebrew command">
+                  <span lang="vi" data-copy-idle>Chép</span>
+                  <span lang="en" data-copy-idle>Copy</span>
+                  <span lang="vi" data-copy-done hidden>Đã chép ✓</span>
+                  <span lang="en" data-copy-done hidden>Copied ✓</span>
+                </button>
+              </div>
             </div>
           </li>
 
@@ -1086,11 +1148,20 @@
               <h3 lang="vi">Tải về và giải nén tệp .zip</h3>
               <h3 lang="en">Download and extract the .zip archive</h3>
               <p lang="vi">
-                Tải tệp <code>OKeyTre-v*-windows-x64.zip</code> mới nhất từ <a data-release-link="windows" href="https://github.com/lnson/OKeyTreIME/releases">GitHub Releases</a> và giải nén <strong>OKeyTre.exe</strong> vào thư mục bất kỳ, hoặc cài nhanh qua <strong>Winget</strong>: <code>winget install lnson.OKeyTre</code>.
+                Tải tệp <code>OKeyTre-v*-windows-x64.zip</code> mới nhất từ <a data-release-link="windows" href="https://github.com/lnson/OKeyTreIME/releases">GitHub Releases</a> và giải nén <strong>OKeyTre.exe</strong> vào thư mục bất kỳ, hoặc cài nhanh qua <strong>Winget</strong>:
               </p>
               <p lang="en">
-                Download the latest <code>OKeyTre-v*-windows-x64.zip</code> from <a data-release-link="windows" href="https://github.com/lnson/OKeyTreIME/releases">GitHub Releases</a> and extract <strong>OKeyTre.exe</strong> anywhere, or install via <strong>Winget</strong>: <code>winget install lnson.OKeyTre</code>.
+                Download the latest <code>OKeyTre-v*-windows-x64.zip</code> from <a data-release-link="windows" href="https://github.com/lnson/OKeyTreIME/releases">GitHub Releases</a> and extract <strong>OKeyTre.exe</strong> anywhere, or install via <strong>Winget</strong>:
               </p>
+              <div class="cmd-snippet">
+                <code>winget install lnson.OKeyTre</code>
+                <button type="button" class="cmd-copy-btn" data-copy="winget install lnson.OKeyTre" aria-label="Copy Winget command">
+                  <span lang="vi" data-copy-idle>Chép</span>
+                  <span lang="en" data-copy-idle>Copy</span>
+                  <span lang="vi" data-copy-done hidden>Đã chép ✓</span>
+                  <span lang="en" data-copy-done hidden>Copied ✓</span>
+                </button>
+              </div>
             </div>
           </li>
 
@@ -1507,6 +1578,36 @@
           })
           .catch(() => {});
       }
+      document.querySelectorAll("[data-copy]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const text = btn.getAttribute("data-copy");
+          if (!text) return;
+          const markCopied = () => {
+            btn.classList.add("copied");
+            btn.querySelectorAll("[data-copy-idle]").forEach((el) => { el.hidden = true; });
+            btn.querySelectorAll("[data-copy-done]").forEach((el) => { el.hidden = false; });
+            clearTimeout(btn._copyTimer);
+            btn._copyTimer = setTimeout(() => {
+              btn.classList.remove("copied");
+              btn.querySelectorAll("[data-copy-idle]").forEach((el) => { el.hidden = false; });
+              btn.querySelectorAll("[data-copy-done]").forEach((el) => { el.hidden = true; });
+            }, 1800);
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(markCopied).catch(() => {});
+          } else {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand("copy"); markCopied(); } catch (_) {}
+            document.body.removeChild(ta);
+          }
+        });
+      });
+
     })();
   </script>
 </body>
