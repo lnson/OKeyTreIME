@@ -28,6 +28,10 @@ cc_library(
     name = "pike_vm",
     hdrs = ["pike-vm.h"],
     includes = ["."],
+    deps = [
+        "@abseil-cpp//absl/functional:function_ref",
+        "@abseil-cpp//absl/types:span",
+    ],
 )
 
 # 2. Genrules to generate `*.generated.h` from `*.ime` via `//imec:imec`

@@ -500,11 +500,13 @@ void EmitFallbackMatchers(const CompiledAutomaton& compiled, Sink& sink) {
     }
     sink.WriteLn("    };");
     sink.WriteLn("    return okeytre::MatchPikeVmSlice(");
+    sink.WriteLn("        kInsts, $0, $1,",
+                 unique_bitsets.empty() ? "{}" : "kPikeVmBitSets",
+                 rule.matcher.num_tags);
     sink.WriteLn(
-        "        kInsts, sizeof(kInsts) / sizeof(kInsts[0]), $0, $1, slice,",
-        unique_bitsets.empty() ? "nullptr" : "kPikeVmBitSets",
-        rule.matcher.num_tags);
-    sink.WriteLn("        static_cast<int>(slice_len), &Classify, out_tags);");
+        "        absl::MakeConstSpan(slice, slice_len > 0 ? "
+        "static_cast<size_t>(slice_len) : 0),");
+    sink.WriteLn("        &Classify, out_tags);");
     sink.WriteLn("  }");
     sink.WriteLn();
   }

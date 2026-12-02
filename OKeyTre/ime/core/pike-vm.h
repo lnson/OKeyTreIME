@@ -13,6 +13,9 @@
 #include <type_traits>
 #include <vector>
 
+#include "absl/functional/function_ref.h"
+#include "absl/types/span.h"
+
 namespace okeytre {
 
 inline constexpr int kMaxEquivalenceClasses = 128;
@@ -99,77 +102,76 @@ struct CompactPikeVMInst {
   uint16_t op_and_arg1 = 0;
   uint16_t arg2 = 0;
 
+  constexpr CompactPikeVMInst() = default;
+  constexpr CompactPikeVMInst(PikeVMInst::Op op, uint16_t arg1 = 0,
+                              uint16_t arg2_val = 0) noexcept
+      : op_and_arg1(static_cast<uint16_t>(
+            (static_cast<uint16_t>(op) << kOpShift) | (arg1 & kArg1Mask))),
+        arg2(arg2_val) {}
+
   constexpr PikeVMInst::Op GetOp() const noexcept {
     return static_cast<PikeVMInst::Op>(op_and_arg1 >> kOpShift);
   }
-  constexpr int Arg1() const noexcept {
-    return static_cast<int>(op_and_arg1 & kArg1Mask);
+  constexpr uint16_t Arg1() const noexcept {
+    return static_cast<uint16_t>(op_and_arg1 & kArg1Mask);
   }
-  constexpr int Arg2() const noexcept { return static_cast<int>(arg2); }
+  constexpr uint16_t Arg2() const noexcept { return arg2; }
 
-  static constexpr CompactPikeVMInst Make(PikeVMInst::Op op, uint16_t arg1 = 0,
-                                          uint16_t arg2 = 0) noexcept {
-    return CompactPikeVMInst{
-        static_cast<uint16_t>((static_cast<uint16_t>(op) << kOpShift) |
-                              (arg1 & kArg1Mask)),
-        arg2};
-  }
   static constexpr CompactPikeVMInst MakeMatch() noexcept {
-    return Make(PikeVMInst::Op::kMatch);
+    return CompactPikeVMInst(PikeVMInst::Op::kMatch);
   }
   static constexpr CompactPikeVMInst MakeCharClass(
       uint16_t bitset_idx) noexcept {
-    return Make(PikeVMInst::Op::kCharClass, bitset_idx);
+    return CompactPikeVMInst(PikeVMInst::Op::kCharClass, bitset_idx);
   }
   static constexpr CompactPikeVMInst MakeJump(uint16_t target) noexcept {
-    return Make(PikeVMInst::Op::kJump, target);
+    return CompactPikeVMInst(PikeVMInst::Op::kJump, target);
   }
   static constexpr CompactPikeVMInst MakeSplit(uint16_t first,
                                                uint16_t second) noexcept {
-    return Make(PikeVMInst::Op::kSplit, first, second);
+    return CompactPikeVMInst(PikeVMInst::Op::kSplit, first, second);
   }
   static constexpr CompactPikeVMInst MakeSaveTag(uint16_t tag_idx) noexcept {
-    return Make(PikeVMInst::Op::kSaveTag, tag_idx);
+    return CompactPikeVMInst(PikeVMInst::Op::kSaveTag, tag_idx);
   }
 };
 
 static_assert(sizeof(CompactPikeVMInst) == 4);
 static_assert(std::is_trivially_copyable_v<CompactPikeVMInst>);
 
-namespace detail {
+namespace internal {
 
-inline void AddPikeVmThread(const CompactPikeVMInst* instructions,
-                            size_t inst_count, int num_tags, int pc,
-                            int* working_tags, int offset,
-                            std::vector<int>& pcs, std::vector<int>& flat_tags,
+inline void AddPikeVmThread(absl::Span<const CompactPikeVMInst> instructions,
+                            size_t tag_stride, size_t pc, int* working_tags,
+                            int offset, std::vector<size_t>& pcs,
+                            std::vector<int>& flat_tags,
                             std::vector<uint8_t>& visited) {
-  if (pc < 0 || static_cast<size_t>(pc) >= inst_count) return;
-  if (visited[static_cast<size_t>(pc)] != 0) return;
-  visited[static_cast<size_t>(pc)] = 1;
+  if (pc >= instructions.size()) return;
+  if (visited[pc] != 0) return;
+  visited[pc] = 1;
 
-  const CompactPikeVMInst inst = instructions[static_cast<size_t>(pc)];
+  const CompactPikeVMInst inst = instructions[pc];
   switch (inst.GetOp()) {
     case PikeVMInst::Op::kJump:
-      AddPikeVmThread(instructions, inst_count, num_tags, inst.Arg1(),
-                      working_tags, offset, pcs, flat_tags, visited);
+      AddPikeVmThread(instructions, tag_stride, inst.Arg1(), working_tags,
+                      offset, pcs, flat_tags, visited);
       break;
     case PikeVMInst::Op::kSplit:
-      AddPikeVmThread(instructions, inst_count, num_tags, inst.Arg1(),
-                      working_tags, offset, pcs, flat_tags, visited);
-      AddPikeVmThread(instructions, inst_count, num_tags, inst.Arg2(),
-                      working_tags, offset, pcs, flat_tags, visited);
+      AddPikeVmThread(instructions, tag_stride, inst.Arg1(), working_tags,
+                      offset, pcs, flat_tags, visited);
+      AddPikeVmThread(instructions, tag_stride, inst.Arg2(), working_tags,
+                      offset, pcs, flat_tags, visited);
       break;
     case PikeVMInst::Op::kSaveTag: {
-      const int tag_idx = inst.Arg1();
-      const bool valid_tag =
-          working_tags != nullptr && tag_idx >= 0 && tag_idx < num_tags;
+      const size_t tag_idx = inst.Arg1();
+      const bool valid_tag = working_tags != nullptr && tag_idx < tag_stride;
       int prev_val = -1;
       if (valid_tag) {
         prev_val = working_tags[tag_idx];
         working_tags[tag_idx] = offset;
       }
-      AddPikeVmThread(instructions, inst_count, num_tags, pc + 1, working_tags,
-                      offset, pcs, flat_tags, visited);
+      AddPikeVmThread(instructions, tag_stride, pc + 1, working_tags, offset,
+                      pcs, flat_tags, visited);
       if (valid_tag) {
         working_tags[tag_idx] = prev_val;
       }
@@ -178,9 +180,9 @@ inline void AddPikeVmThread(const CompactPikeVMInst* instructions,
     case PikeVMInst::Op::kCharClass:
     case PikeVMInst::Op::kMatch:
       pcs.push_back(pc);
-      if (working_tags != nullptr && num_tags > 0) {
+      if (working_tags != nullptr && tag_stride > 0) {
         flat_tags.insert(flat_tags.end(), working_tags,
-                         working_tags + num_tags);
+                         working_tags + tag_stride);
       }
       break;
   }
@@ -191,18 +193,18 @@ __declspec(noinline)
 #elif defined(__GNUC__) || defined(__clang__)
 __attribute__((noinline))
 #endif
-inline bool MatchPikeVmImpl(const CompactPikeVMInst* instructions,
-                            size_t inst_count, const ECBitSet* bitsets,
-                            int num_tags, const uint16_t* slice, int slice_len,
-                            int (*classify)(const void*, uint16_t),
-                            const void* classify_ctx,
+inline bool MatchPikeVmImpl(absl::Span<const CompactPikeVMInst> instructions,
+                            absl::Span<const ECBitSet> bitsets, int num_tags,
+                            absl::Span<const uint16_t> slice,
+                            absl::FunctionRef<int(uint16_t)> classify,
                             std::vector<int>& out_tags) {
-  if (instructions == nullptr || inst_count == 0) return false;
+  if (instructions.empty()) return false;
+  const size_t inst_count = instructions.size();
   const size_t tag_stride = num_tags > 0 ? static_cast<size_t>(num_tags) : 0;
 
   std::vector<uint8_t> visited(inst_count, 0);
-  std::vector<int> current_pcs;
-  std::vector<int> next_pcs;
+  std::vector<size_t> current_pcs;
+  std::vector<size_t> next_pcs;
   current_pcs.reserve(inst_count);
   next_pcs.reserve(inst_count);
 
@@ -213,27 +215,27 @@ inline bool MatchPikeVmImpl(const CompactPikeVMInst* instructions,
 
   std::vector<int> initial_tags(tag_stride, -1);
   int* init_tag_ptr = tag_stride > 0 ? initial_tags.data() : nullptr;
-  AddPikeVmThread(instructions, inst_count, num_tags, 0, init_tag_ptr, 0,
-                  current_pcs, current_tags, visited);
+  AddPikeVmThread(instructions, tag_stride, 0, init_tag_ptr, 0, current_pcs,
+                  current_tags, visited);
 
-  for (int step = 0; step < slice_len; ++step) {
+  for (size_t step = 0; step < slice.size(); ++step) {
     if (current_pcs.empty()) return false;
-    const uint16_t ch = slice[step];
-    const int ec = classify(classify_ctx, ch);
+    const int ec = classify(slice[step]);
 
     next_pcs.clear();
     next_tags.clear();
     std::fill(visited.begin(), visited.end(), uint8_t{0});
 
     for (size_t i = 0; i < current_pcs.size(); ++i) {
-      const int pc = current_pcs[i];
-      const CompactPikeVMInst inst = instructions[static_cast<size_t>(pc)];
-      if (inst.GetOp() == PikeVMInst::Op::kCharClass && bitsets != nullptr &&
-          bitsets[inst.Arg1()].Contains(ec)) {
+      const size_t pc = current_pcs[i];
+      const CompactPikeVMInst inst = instructions[pc];
+      if (inst.GetOp() == PikeVMInst::Op::kCharClass &&
+          inst.Arg1() < bitsets.size() && bitsets[inst.Arg1()].Contains(ec)) {
         int* thread_tags =
             tag_stride > 0 ? &current_tags[i * tag_stride] : nullptr;
-        AddPikeVmThread(instructions, inst_count, num_tags, pc + 1, thread_tags,
-                        step + 1, next_pcs, next_tags, visited);
+        AddPikeVmThread(instructions, tag_stride, pc + 1, thread_tags,
+                        static_cast<int>(step + 1), next_pcs, next_tags,
+                        visited);
       }
     }
     current_pcs.swap(next_pcs);
@@ -241,9 +243,8 @@ inline bool MatchPikeVmImpl(const CompactPikeVMInst* instructions,
   }
 
   for (size_t i = 0; i < current_pcs.size(); ++i) {
-    const int pc = current_pcs[i];
-    if (instructions[static_cast<size_t>(pc)].GetOp() ==
-        PikeVMInst::Op::kMatch) {
+    const size_t pc = current_pcs[i];
+    if (instructions[pc].GetOp() == PikeVMInst::Op::kMatch) {
       if (tag_stride > 0) {
         const int* winning_tags = &current_tags[i * tag_stride];
         out_tags.assign(winning_tags, winning_tags + tag_stride);
@@ -256,23 +257,18 @@ inline bool MatchPikeVmImpl(const CompactPikeVMInst* instructions,
   return false;
 }
 
-}  // namespace detail
+}  // namespace internal
 
 // Shared non-template entry point used by generated automata (`*.generated.h`)
 // with packed 4-byte `CompactPikeVMInst[]` bytecode and a deduplicated
 // `ECBitSet[]` pool in `.rdata`.
-inline bool MatchPikeVmSlice(const CompactPikeVMInst* instructions,
-                             size_t inst_count, const ECBitSet* bitsets,
-                             int num_tags, const uint16_t* slice, int slice_len,
+inline bool MatchPikeVmSlice(absl::Span<const CompactPikeVMInst> instructions,
+                             absl::Span<const ECBitSet> bitsets, int num_tags,
+                             absl::Span<const uint16_t> slice,
                              int32_t (*classify)(uint16_t) noexcept,
                              std::vector<int>& out_tags) {
-  using Fn = int32_t (*)(uint16_t) noexcept;
-  return detail::MatchPikeVmImpl(
-      instructions, inst_count, bitsets, num_tags, slice, slice_len,
-      [](const void* ctx, uint16_t ch) -> int {
-        return static_cast<int>((*static_cast<const Fn*>(ctx))(ch));
-      },
-      &classify, out_tags);
+  return internal::MatchPikeVmImpl(instructions, bitsets, num_tags, slice,
+                                   classify, out_tags);
 }
 
 // Forward ordered Tagged-NFA (PikeVM) executed only on the winning rule's
@@ -285,7 +281,7 @@ struct RuleMatcher {
   bool MatchSliceWithClassifier(const uint16_t* slice, int slice_len,
                                 ClassifyFn&& classify,
                                 std::vector<int>& out_tags) const {
-    using FnRef = std::remove_reference_t<ClassifyFn>;
+    if (slice_len < 0) return false;
     std::vector<CompactPikeVMInst> compact;
     std::vector<ECBitSet> bitsets;
     compact.reserve(instructions.size());
@@ -315,13 +311,10 @@ struct RuleMatcher {
         }
       }
     }
-    return detail::MatchPikeVmImpl(
-        compact.data(), compact.size(),
-        bitsets.empty() ? nullptr : bitsets.data(), num_tags, slice, slice_len,
-        [](const void* ctx, uint16_t ch) -> int {
-          return static_cast<int>((*static_cast<const FnRef*>(ctx))(ch));
-        },
-        &classify, out_tags);
+    return internal::MatchPikeVmImpl(
+        compact, bitsets, num_tags,
+        absl::MakeConstSpan(slice, static_cast<size_t>(slice_len)), classify,
+        out_tags);
   }
 };
 

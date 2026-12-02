@@ -99,9 +99,10 @@ void BM_PikeVm_CompactDirect_ShortWord(benchmark::State& state) {
     const std::u16string_view word = kWords[idx];
     idx = (idx + 1 == std::size(kWords)) ? 0 : (idx + 1);
     bool matched = MatchPikeVmSlice(
-        kCompactInsts, std::size(kCompactInsts), kBitSets, kNumTags,
-        reinterpret_cast<const uint16_t*>(word.data()),
-        static_cast<int>(word.size()), &ClassifyAscii, out_tags);
+        kCompactInsts, kBitSets, kNumTags,
+        absl::MakeConstSpan(reinterpret_cast<const uint16_t*>(word.data()),
+                            word.size()),
+        &ClassifyAscii, out_tags);
     assert(matched);
     benchmark::DoNotOptimize(matched);
     int* tags_ptr = out_tags.data();
@@ -123,9 +124,8 @@ void BM_PikeVm_CompactDirect_SliceScaling(benchmark::State& state) {
   out_tags.reserve(kNumTags);
   int64_t total_bytes = 0;
   while (state.KeepRunning()) {
-    bool matched =
-        MatchPikeVmSlice(kCompactInsts, std::size(kCompactInsts), kBitSets,
-                         kNumTags, slice.data(), len, &ClassifyAscii, out_tags);
+    bool matched = MatchPikeVmSlice(kCompactInsts, kBitSets, kNumTags, slice,
+                                    &ClassifyAscii, out_tags);
     assert(matched);
     benchmark::DoNotOptimize(matched);
     int* tags_ptr = out_tags.data();
@@ -147,9 +147,10 @@ void BM_PikeVm_CompactDirect_Mismatch(benchmark::State& state) {
   out_tags.reserve(kNumTags);
   while (state.KeepRunning()) {
     bool matched = MatchPikeVmSlice(
-        kCompactInsts, std::size(kCompactInsts), kBitSets, kNumTags,
-        reinterpret_cast<const uint16_t*>(kNonMatch.data()),
-        static_cast<int>(kNonMatch.size()), &ClassifyAscii, out_tags);
+        kCompactInsts, kBitSets, kNumTags,
+        absl::MakeConstSpan(reinterpret_cast<const uint16_t*>(kNonMatch.data()),
+                            kNonMatch.size()),
+        &ClassifyAscii, out_tags);
     assert(!matched);
     benchmark::DoNotOptimize(matched);
   }
