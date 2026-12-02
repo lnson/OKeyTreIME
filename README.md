@@ -105,8 +105,5 @@ Each rule can be toggled individually under **Tones & Spelling**:
   bazel build --config=release --features=static_link_msvcrt //:OKeyTreWindows
   ```
 
-### 6. Code Signing
-Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). See [CODE_SIGNING.md](CODE_SIGNING.md) for the code signing policy and [Privacy Policy](https://lnson.github.io/OKeyTreIME/#privacy).
-
-### 7. License
+### 6. License
 Copyright (C) 2026 `lnson`. Licensed under the [GNU General Public License v3.0](LICENSE).
