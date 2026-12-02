@@ -32,3 +32,6 @@ test --test_output=errors
 build:release --compilation_mode=opt
 build:release --strip=always
 build:release --objc_enable_binary_stripping
+build:release --features=dead_strip
+build:release --features=swift.opt_uses_osize
+build:release --features=swift.opt_uses_wmo

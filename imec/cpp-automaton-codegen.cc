@@ -431,6 +431,36 @@ void EmitMapFunctions(const CompiledAutomaton& compiled, Sink& sink) {
 // 5. Fallback `RuleMatcher` Functions
 
 void EmitFallbackMatchers(const CompiledAutomaton& compiled, Sink& sink) {
+  absl::btree_map<std::pair<uint64_t, uint64_t>, uint16_t> bitset_to_id;
+  std::vector<ECBitSet> unique_bitsets;
+  for (const CompiledRule& rule : compiled.rules) {
+    if (rule.has_fixed_plan) continue;
+    for (const PikeVMInst& inst : rule.matcher.instructions) {
+      if (inst.op != PikeVMInst::Op::kCharClass) continue;
+      const std::pair<uint64_t, uint64_t> key{inst.char_class.LowWord(),
+                                              inst.char_class.HighWord()};
+      auto [it, inserted] = bitset_to_id.emplace(
+          key, static_cast<uint16_t>(unique_bitsets.size()));
+      if (inserted) {
+        unique_bitsets.push_back(inst.char_class);
+      }
+    }
+  }
+
+  if (!unique_bitsets.empty()) {
+    sink.WriteLn("  static constexpr okeytre::ECBitSet kPikeVmBitSets[] = {");
+    for (const ECBitSet& bs : unique_bitsets) {
+      if (bs.HighWord() == 0) {
+        sink.WriteLn("      okeytre::ECBitSet($0),", Hex64(bs.LowWord()));
+      } else {
+        sink.WriteLn("      okeytre::ECBitSet($0, $1),", Hex64(bs.LowWord()),
+                     Hex64(bs.HighWord()));
+      }
+    }
+    sink.WriteLn("  };");
+    sink.WriteLn();
+  }
+
   for (size_t rule_id = 0; rule_id < compiled.rules.size(); ++rule_id) {
     const CompiledRule& rule = compiled.rules[rule_id];
     if (rule.has_fixed_plan) continue;
@@ -439,39 +469,31 @@ void EmitFallbackMatchers(const CompiledAutomaton& compiled, Sink& sink) {
     sink.WriteLn("      const uint16_t* slice,");
     sink.WriteLn("      int32_t slice_len,");
     sink.WriteLn("      std::vector<int>& out_tags) {");
-    sink.WriteLn("    static constexpr okeytre::PikeVMInst kInsts[] = {");
+    sink.WriteLn(
+        "    static constexpr okeytre::CompactPikeVMInst kInsts[] = {");
     for (const PikeVMInst& inst : rule.matcher.instructions) {
       switch (inst.op) {
         case PikeVMInst::Op::kMatch:
-          sink.WriteLn("        okeytre::PikeVMInst::MakeMatch(),");
+          sink.WriteLn("        okeytre::CompactPikeVMInst::MakeMatch(),");
           break;
         case PikeVMInst::Op::kJump:
-          sink.WriteLn("        okeytre::PikeVMInst::MakeJump($0),",
+          sink.WriteLn("        okeytre::CompactPikeVMInst::MakeJump($0),",
                        inst.arg1);
           break;
         case PikeVMInst::Op::kSplit:
-          sink.WriteLn("        okeytre::PikeVMInst::MakeSplit($0, $1),",
+          sink.WriteLn("        okeytre::CompactPikeVMInst::MakeSplit($0, $1),",
                        inst.arg1, inst.arg2);
           break;
         case PikeVMInst::Op::kSaveTag:
-          sink.WriteLn("        okeytre::PikeVMInst::MakeSaveTag($0),",
+          sink.WriteLn("        okeytre::CompactPikeVMInst::MakeSaveTag($0),",
                        inst.arg1);
           break;
         case PikeVMInst::Op::kCharClass: {
-          uint64_t lo = inst.char_class.LowWord();
-          uint64_t hi = inst.char_class.HighWord();
-          if (hi == 0) {
-            sink.WriteLn(
-                "        "
-                "okeytre::PikeVMInst::MakeCharClass(okeytre::ECBitSet($0)),",
-                Hex64(lo));
-          } else {
-            sink.WriteLn(
-                "        "
-                "okeytre::PikeVMInst::MakeCharClass(okeytre::"
-                "ECBitSet($0, $1)),",
-                Hex64(lo), Hex64(hi));
-          }
+          const std::pair<uint64_t, uint64_t> key{inst.char_class.LowWord(),
+                                                  inst.char_class.HighWord()};
+          const uint16_t bitset_idx = bitset_to_id.at(key);
+          sink.WriteLn("        okeytre::CompactPikeVMInst::MakeCharClass($0),",
+                       bitset_idx);
           break;
         }
       }
@@ -479,7 +501,8 @@ void EmitFallbackMatchers(const CompiledAutomaton& compiled, Sink& sink) {
     sink.WriteLn("    };");
     sink.WriteLn("    return okeytre::MatchPikeVmSlice(");
     sink.WriteLn(
-        "        kInsts, sizeof(kInsts) / sizeof(kInsts[0]), $0, slice,",
+        "        kInsts, sizeof(kInsts) / sizeof(kInsts[0]), $0, $1, slice,",
+        unique_bitsets.empty() ? "nullptr" : "kPikeVmBitSets",
         rule.matcher.num_tags);
     sink.WriteLn("        static_cast<int>(slice_len), &Classify, out_tags);");
     sink.WriteLn("  }");
@@ -684,9 +707,8 @@ CompressedDfaRef CompressDfaTable(const KeyAutomaton& dfa,
   for (int s = 0; s < state_count; ++s) {
     std::vector<int32_t> row_vals(static_cast<size_t>(num_cols));
     for (int ci = 0; ci < num_cols; ++ci) {
-      row_vals[static_cast<size_t>(ci)] =
-          dfa.transitions[static_cast<size_t>(s * num_classes +
-                                              selected_cols[ci])];
+      row_vals[static_cast<size_t>(ci)] = dfa.transitions[static_cast<size_t>(
+          s * num_classes + selected_cols[ci])];
     }
     row_groups[std::move(row_vals)].push_back(s);
   }

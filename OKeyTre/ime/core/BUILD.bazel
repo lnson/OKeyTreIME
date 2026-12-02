@@ -64,6 +64,16 @@ genrule(
 )
 
 # 3. Stateful Runtime Buffer & Portable C++ Engine Library (`OKeyTreEngineLib`)
+_MACOS_SIZE_COPTS = select({
+    "@platforms//os:macos": [
+        "-Oz",
+        "-fno-exceptions",
+        "-fno-rtti",
+        "-fvisibility=hidden",
+    ],
+    "//conditions:default": [],
+})
+
 cc_library(
     name = "input_method_buffer",
     srcs = ["input-method-buffer.cc"],
@@ -74,6 +84,7 @@ cc_library(
         ":viqr-automaton.generated.h",
         ":vni-automaton.generated.h",
     ],
+    copts = _MACOS_SIZE_COPTS,
     includes = ["."],
     deps = [
         ":pike_vm",
@@ -96,6 +107,7 @@ cc_library(
     name = "OKeyTreEngineLib",
     srcs = ["okeytre-engine.cc"],
     hdrs = ["okeytre-engine.h"],
+    copts = _MACOS_SIZE_COPTS,
     includes = ["."],
     deps = [
         ":input_method_buffer",
