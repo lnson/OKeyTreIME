@@ -83,10 +83,10 @@ PackageLocale: en-US
 Publisher: lnson
 PublisherUrl: https://github.com/lnson
 PublisherSupportUrl: https://github.com/lnson/OKeyTreIME/issues
-PrivacyUrl: https://lnson.github.io/OKeyTreIME/#privacy
+PrivacyUrl: https://okeytre.com/#privacy
 Author: lnson
 PackageName: ÔKêyTre
-PackageUrl: https://lnson.github.io/OKeyTreIME/
+PackageUrl: https://okeytre.com/
 License: GPL-3.0-only
 LicenseUrl: https://github.com/lnson/OKeyTreIME/blob/main/LICENSE
 Copyright: Copyright (C) 2026 lnson

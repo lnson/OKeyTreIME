@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ÔKêyTre (OKeyTre) — Bộ gõ tiếng Việt nhanh, nhẹ cho macOS &amp; Windows</title>
+  <title>Bộ gõ tiếng Việt ÔKêyTre (OKeyTre) cho macOS &amp; Windows</title>
   <meta
     name="description"
     id="meta-description"
@@ -22,10 +22,10 @@
     content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
   />
 
-  <link rel="canonical" id="canonical-link" href="https://lnson.github.io/OKeyTreIME/" />
-  <link rel="alternate" hreflang="vi" href="https://lnson.github.io/OKeyTreIME/" />
-  <link rel="alternate" hreflang="en" href="https://lnson.github.io/OKeyTreIME/?lang=en" />
-  <link rel="alternate" hreflang="x-default" href="https://lnson.github.io/OKeyTreIME/" />
+  <link rel="canonical" id="canonical-link" href="https://okeytre.com/" />
+  <link rel="alternate" hreflang="vi" href="https://okeytre.com/" />
+  <link rel="alternate" hreflang="en" href="https://okeytre.com/?lang=en" />
+  <link rel="alternate" hreflang="x-default" href="https://okeytre.com/" />
 
   <!-- Open Graph / Social Sharing -->
   <meta property="og:type" content="website" />
@@ -33,17 +33,17 @@
   <meta
     property="og:title"
     id="og-title"
-    content="ÔKêyTre (OKeyTre) — Bộ gõ tiếng Việt nhanh, nhẹ cho macOS &amp; Windows"
+    content="Bộ gõ tiếng Việt ÔKêyTre (OKeyTre) cho macOS &amp; Windows"
   />
   <meta
     property="og:description"
     id="og-description"
     content="Bộ gõ tiếng Việt mã nguồn mở cho macOS và Windows 10/11. Hỗ trợ Telex, VNI, VIQR, bỏ dấu tự do, tự động khôi phục từ không phải tiếng Việt và sửa từ thông minh tại con trỏ."
   />
-  <meta property="og:url" id="og-url" content="https://lnson.github.io/OKeyTreIME/" />
+  <meta property="og:url" id="og-url" content="https://okeytre.com/" />
   <meta property="og:locale" id="og-locale" content="vi_VN" />
   <meta property="og:locale:alternate" content="en_US" />
-  <meta property="og:image" content="https://lnson.github.io/OKeyTreIME/icon.png" />
+  <meta property="og:image" content="https://okeytre.com/icon.png" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="512" />
   <meta property="og:image:height" content="512" />
@@ -54,31 +54,40 @@
   <meta
     name="twitter:title"
     id="twitter-title"
-    content="ÔKêyTre (OKeyTre) — Bộ gõ tiếng Việt nhanh, nhẹ cho macOS &amp; Windows"
+    content="Bộ gõ tiếng Việt ÔKêyTre (OKeyTre) cho macOS &amp; Windows"
   />
   <meta
     name="twitter:description"
     id="twitter-description"
     content="Bộ gõ tiếng Việt mã nguồn mở cho macOS và Windows 10/11. Hỗ trợ Telex, VNI, VIQR, bỏ dấu tự do, tự động khôi phục từ không phải tiếng Việt và sửa từ thông minh tại con trỏ."
   />
-  <meta name="twitter:image" content="https://lnson.github.io/OKeyTreIME/icon.png" />
+  <meta name="twitter:image" content="https://okeytre.com/icon.png" />
 
-  <link rel="icon" type="image/png" sizes="64x64" href="favicon.png" />
+  <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="icon.png" />
-  <link rel="apple-touch-icon" sizes="512x512" href="icon.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="favicon-192.png" />
 
-  <!-- Structured Data (SoftwareApplication + FAQPage) -->
+  <!-- Structured Data (WebSite + SoftwareApplication + FAQPage) -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": "SoftwareApplication",
-        "@id": "https://lnson.github.io/OKeyTreIME/#software",
+        "@type": "WebSite",
+        "@id": "https://okeytre.com/#website",
+        "url": "https://okeytre.com/",
         "name": "ÔKêyTre",
         "alternateName": "OKeyTre",
-        "url": "https://lnson.github.io/OKeyTreIME/",
-        "image": "https://lnson.github.io/OKeyTreIME/icon.png",
+        "inLanguage": ["vi", "en"]
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://okeytre.com/#software",
+        "name": "ÔKêyTre",
+        "alternateName": "OKeyTre",
+        "url": "https://okeytre.com/",
+        "image": "https://okeytre.com/icon.png",
         "description": "ÔKêyTre (OKeyTre) is a fast, lightweight, open-source Vietnamese input method (IME) for macOS and Windows supporting Telex, VNI, and VIQR with free-order diacritics, automatic restoration of non-Vietnamese words, smart cursor word editing, and instant dual-Shift raw restore.",
         "applicationCategory": "UtilitiesApplication",
         "operatingSystem": "macOS 14.0 or later (Apple Silicon & Intel), Windows 10 / 11 (x64)",
@@ -111,7 +120,7 @@
       },
       {
         "@type": "FAQPage",
-        "@id": "https://lnson.github.io/OKeyTreIME/#faq-schema",
+        "@id": "https://okeytre.com/#faq-schema",
         "mainEntity": [
           {
             "@type": "Question",
@@ -1334,10 +1343,10 @@
 
   <script>
     (function () {
-      const BASE_URL = "https://lnson.github.io/OKeyTreIME/";
+      const BASE_URL = "https://okeytre.com/";
       const META = {
         vi: {
-          title: "ÔKêyTre (OKeyTre) — Bộ gõ tiếng Việt nhanh, nhẹ cho macOS & Windows",
+          title: "Bộ gõ tiếng Việt ÔKêyTre (OKeyTre) cho macOS & Windows",
           description:
             "ÔKêyTre (OKeyTre) là bộ gõ tiếng Việt mã nguồn mở nhanh, gọn nhẹ cho macOS (Apple Silicon & Intel) và Windows 10/11. Hỗ trợ Telex, VNI, VIQR, bỏ dấu tự do, tự động khôi phục từ không phải tiếng Việt, khôi phục tức thì bằng hai phím Shift và sửa từ thông minh tại con trỏ.",
           ogDescription:
@@ -1346,7 +1355,7 @@
           canonical: BASE_URL,
         },
         en: {
-          title: "ÔKêyTre (OKeyTre) — Fast, Native Vietnamese Input Method for macOS & Windows",
+          title: "ÔKêyTre (OKeyTre) Vietnamese IME for macOS & Windows",
           description:
             "ÔKêyTre (OKeyTre) is a fast, lightweight, open-source Vietnamese input method (IME) for macOS (Apple Silicon & Intel) and Windows 10/11 supporting Telex, VNI, VIQR, free-order diacritics, automatic restoration of non-Vietnamese words, instant dual-Shift restore, and smart cursor editing.",
           ogDescription:
