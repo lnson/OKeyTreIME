@@ -193,8 +193,9 @@ void BM_PikeVm_RuleMatcher_CapturingLambda(benchmark::State& state) {
   out_tags.reserve(kNumTags);
   while (state.KeepRunning()) {
     bool matched = matcher.MatchSliceWithClassifier(
-        reinterpret_cast<const uint16_t*>(kWord.data()),
-        static_cast<int>(kWord.size()), classify, out_tags);
+        absl::MakeConstSpan(reinterpret_cast<const uint16_t*>(kWord.data()),
+                            kWord.size()),
+        classify, out_tags);
     assert(matched);
     benchmark::DoNotOptimize(matched);
     int* tags_ptr = out_tags.data();

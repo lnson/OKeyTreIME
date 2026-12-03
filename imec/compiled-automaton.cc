@@ -112,7 +112,9 @@ bool CompiledAutomaton::Rewrite(std::u16string_view word, uint16_t input,
     }
   } else {
     const bool matched = rule.matcher.MatchSliceWithClassifier(
-        reinterpret_cast<const uint16_t*>(matched_slice.data()), slice_len,
+        absl::MakeConstSpan(
+            reinterpret_cast<const uint16_t*>(matched_slice.data()),
+            matched_slice.size()),
         [&ec_table = this->ec_table](uint16_t ch) -> int {
           return static_cast<int>(ec_table[ch]);
         },

@@ -69,7 +69,7 @@ TEST(CompiledAutomatonTest, RuleMatcherPikeVMSubmatchExtraction) {
   const uint16_t slice[] = {'a', 'a', 'b'};
   std::vector<int> tags;
   bool matched = matcher.MatchSliceWithClassifier(
-      slice, 3,
+      slice,
       [](uint16_t c) -> int {
         if (c == 'a') return 1;
         if (c == 'b') return 2;

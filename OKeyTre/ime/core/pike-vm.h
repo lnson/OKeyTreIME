@@ -277,11 +277,9 @@ struct RuleMatcher {
   std::vector<PikeVMInst> instructions;
   int num_tags = 0;
 
-  template <typename ClassifyFn>
-  bool MatchSliceWithClassifier(const uint16_t* slice, int slice_len,
-                                ClassifyFn&& classify,
+  bool MatchSliceWithClassifier(absl::Span<const uint16_t> slice,
+                                absl::FunctionRef<int(uint16_t)> classify,
                                 std::vector<int>& out_tags) const {
-    if (slice_len < 0) return false;
     std::vector<CompactPikeVMInst> compact;
     std::vector<ECBitSet> bitsets;
     compact.reserve(instructions.size());
@@ -311,10 +309,8 @@ struct RuleMatcher {
         }
       }
     }
-    return internal::MatchPikeVmImpl(
-        compact, bitsets, num_tags,
-        absl::MakeConstSpan(slice, static_cast<size_t>(slice_len)), classify,
-        out_tags);
+    return internal::MatchPikeVmImpl(compact, bitsets, num_tags, slice,
+                                     classify, out_tags);
   }
 };
 
