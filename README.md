@@ -34,6 +34,7 @@ Có thể bật/tắt riêng từng quy tắc trong mục **Bỏ dấu & Chính 
   ```zsh
   brew install --cask lnson/tap/okeytre
   ```
+- **Windows (Microsoft Store)**: Cài đặt từ [Microsoft Store](https://apps.microsoft.com/detail/9P1C5D4W7TJG).
 - **Windows (Winget)**:
   ```powershell
   winget install lnson.OKeyTre
@@ -75,6 +76,7 @@ Each rule can be toggled individually under **Tones & Spelling**:
   ```zsh
   brew install --cask lnson/tap/okeytre
   ```
+- **Windows (Microsoft Store)**: Install from [Microsoft Store](https://apps.microsoft.com/detail/9P1C5D4W7TJG).
 - **Windows (Winget)**:
   ```powershell
   winget install lnson.OKeyTre

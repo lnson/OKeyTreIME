@@ -359,8 +359,34 @@
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
-      gap: 14px;
-      margin-bottom: 16px;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .cta-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .cta-col > .btn-primary,
+    .cta-col > .btn-secondary {
+      justify-content: center;
+      min-width: 270px;
+    }
+
+    .cta-sublink {
+      font-size: 0.85rem;
+      color: var(--ink-muted);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      transition: color 0.15s ease;
+    }
+
+    .cta-sublink:hover {
+      color: var(--bamboo);
     }
 
     .btn-primary {
@@ -890,39 +916,48 @@
       </p>
 
       <div class="cta-row">
-        <a
-          id="dl-macos"
-          class="btn-primary"
-          href="https://github.com/lnson/OKeyTreIME/releases"
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-            <polyline points="7 10 12 15 17 10"/>
-            <line x1="12" y1="15" x2="12" y2="3"/>
-          </svg>
-          <span lang="vi" data-dl-label="macos-vi">Tải cho macOS (.pkg)</span>
-          <span lang="en" data-dl-label="macos-en">Download for macOS (.pkg)</span>
-        </a>
-        <a
-          id="dl-windows"
-          class="btn-secondary"
-          href="https://github.com/lnson/OKeyTreIME/releases"
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-            <polyline points="7 10 12 15 17 10"/>
-            <line x1="12" y1="15" x2="12" y2="3"/>
-          </svg>
-          <span lang="vi" data-dl-label="windows-vi">Tải cho Windows (.zip)</span>
-          <span lang="en" data-dl-label="windows-en">Download for Windows (.zip)</span>
-        </a>
-        <a
-          class="btn-secondary"
-          href="#install"
-        >
-          <span lang="vi">Hướng dẫn cài đặt</span>
-          <span lang="en">Installation Guide</span>
-        </a>
+        <div class="cta-col">
+          <a
+            id="dl-macos"
+            class="btn-primary"
+            href="https://github.com/lnson/OKeyTreIME/releases"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span lang="vi" data-dl-label="macos-vi">Tải cho macOS (.pkg)</span>
+            <span lang="en" data-dl-label="macos-en">Download for macOS (.pkg)</span>
+          </a>
+          <a class="cta-sublink" href="#install" data-open-platform="macos">
+            <span lang="vi">Hướng dẫn cài đặt</span>
+            <span lang="en">Installation Guide</span>
+          </a>
+        </div>
+
+        <div class="cta-col">
+          <a
+            id="dl-windows-store"
+            class="btn-secondary"
+            href="https://apps.microsoft.com/detail/9P1C5D4W7TJG"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <rect x="3" y="3" width="8.5" height="8.5" rx="1"/>
+              <rect x="12.5" y="3" width="8.5" height="8.5" rx="1"/>
+              <rect x="3" y="12.5" width="8.5" height="8.5" rx="1"/>
+              <rect x="12.5" y="12.5" width="8.5" height="8.5" rx="1"/>
+            </svg>
+            <span lang="vi">Tải trên Microsoft Store</span>
+            <span lang="en">Get on Microsoft Store</span>
+          </a>
+          <a class="cta-sublink" href="#install" data-open-platform="windows">
+            <span lang="vi">Các cách cài đặt khác</span>
+            <span lang="en">Other options</span>
+          </a>
+        </div>
       </div>
 
       <p class="hero-meta" lang="vi">Miễn phí &amp; Mã nguồn mở (GPL-3.0) · Xử lý phím hoàn toàn ngoại tuyến, không thu thập dữ liệu</p>
@@ -1145,13 +1180,13 @@
           <li class="step">
             <div class="step-num" aria-hidden="true">1</div>
             <div>
-              <h3 lang="vi">Tải về và giải nén tệp .zip</h3>
-              <h3 lang="en">Download and extract the .zip archive</h3>
+              <h3 lang="vi">Cài đặt từ Microsoft Store, Winget hoặc tệp .zip</h3>
+              <h3 lang="en">Install from Microsoft Store, Winget, or .zip</h3>
               <p lang="vi">
-                Tải tệp <code>OKeyTre-v*-windows-x64.zip</code> mới nhất từ <a data-release-link="windows" href="https://github.com/lnson/OKeyTreIME/releases">GitHub Releases</a> và giải nén <strong>OKeyTre.exe</strong> vào thư mục bất kỳ, hoặc cài nhanh qua <strong>Winget</strong>:
+                Cài đặt từ <a href="https://apps.microsoft.com/detail/9P1C5D4W7TJG" target="_blank" rel="noopener noreferrer"><strong>Microsoft Store</strong></a> (<a href="ms-windows-store://pdp/?productid=9P1C5D4W7TJG">mở ứng dụng Store</a>), <a data-dl-direct="windows" href="https://github.com/lnson/OKeyTreIME/releases"><strong data-dl-label="windows-vi">tải trực tiếp bản .zip</strong></a> (hoặc xem <a data-release-link="windows" href="https://github.com/lnson/OKeyTreIME/releases">GitHub Releases</a>), hay cài nhanh qua <strong>Winget</strong>:
               </p>
               <p lang="en">
-                Download the latest <code>OKeyTre-v*-windows-x64.zip</code> from <a data-release-link="windows" href="https://github.com/lnson/OKeyTreIME/releases">GitHub Releases</a> and extract <strong>OKeyTre.exe</strong> anywhere, or install via <strong>Winget</strong>:
+                Install from the <a href="https://apps.microsoft.com/detail/9P1C5D4W7TJG" target="_blank" rel="noopener noreferrer"><strong>Microsoft Store</strong></a> (<a href="ms-windows-store://pdp/?productid=9P1C5D4W7TJG">open Store app</a>), <a data-dl-direct="windows" href="https://github.com/lnson/OKeyTreIME/releases"><strong data-dl-label="windows-en">download the portable .zip directly</strong></a> (or view <a data-release-link="windows" href="https://github.com/lnson/OKeyTreIME/releases">GitHub Releases</a>), or install via <strong>Winget</strong>:
               </p>
               <div class="cmd-snippet">
                 <code>winget install lnson.OKeyTre</code>
@@ -1168,13 +1203,13 @@
           <li class="step">
             <div class="step-num" aria-hidden="true">2</div>
             <div>
-              <h3 lang="vi">Mở OKeyTre.exe &amp; dùng bàn phím English (U.S.)</h3>
-              <h3 lang="en">Launch OKeyTre.exe &amp; use English (U.S.) keyboard</h3>
+              <h3 lang="vi">Mở ÔKêyTre &amp; dùng bàn phím English (U.S.)</h3>
+              <h3 lang="en">Launch ÔKêyTre &amp; use English (U.S.) keyboard</h3>
               <p lang="vi">
-                Chạy <strong>OKeyTre.exe</strong> (nếu Windows SmartScreen hiện ở lần đầu, chọn <strong>More info → Run anyway</strong>), giữ bàn phím hệ thống ở <strong>English (U.S.)</strong> và tuỳ chỉnh ngay từ khay hệ thống!
+                Mở <strong>ÔKêyTre</strong> (với bản <code>.zip</code> rời, nếu Windows SmartScreen hiện ở lần đầu, chọn <strong>More info → Run anyway</strong>), giữ bàn phím hệ thống ở <strong>English (U.S.)</strong> và tuỳ chỉnh ngay từ khay hệ thống!
               </p>
               <p lang="en">
-                Run <strong>OKeyTre.exe</strong> (if Windows SmartScreen appears on first launch, click <strong>More info → Run anyway</strong>), keep the system keyboard on <strong>English (U.S.)</strong>, and manage styles right from the system tray!
+                Launch <strong>ÔKêyTre</strong> (for the standalone <code>.zip</code>, if Windows SmartScreen appears on first launch, click <strong>More info → Run anyway</strong>), keep the system keyboard on <strong>English (U.S.)</strong>, and manage styles right from the system tray!
               </p>
             </div>
           </li>
@@ -1413,7 +1448,7 @@
       const platformBtns = document.querySelectorAll("[data-set-platform]");
       const platformPanels = document.querySelectorAll("[data-platform-panel]");
       const dlMac = document.getElementById("dl-macos");
-      const dlWin = document.getElementById("dl-windows");
+      const dlWinStore = document.getElementById("dl-windows-store");
 
       function setPlatform(platform) {
         platformBtns.forEach((btn) => {
@@ -1424,10 +1459,10 @@
         platformPanels.forEach((panel) => {
           panel.hidden = panel.getAttribute("data-platform-panel") !== platform;
         });
-        if (dlMac && dlWin) {
+        if (dlMac && dlWinStore) {
           const isWin = platform === "windows";
           dlMac.className = isWin ? "btn-secondary" : "btn-primary";
-          dlWin.className = isWin ? "btn-primary" : "btn-secondary";
+          dlWinStore.className = isWin ? "btn-primary" : "btn-secondary";
         }
       }
 
@@ -1439,6 +1474,12 @@
       platformBtns.forEach((btn) => {
         btn.addEventListener("click", () => {
           setPlatform(btn.getAttribute("data-set-platform"));
+        });
+      });
+
+      document.querySelectorAll("[data-open-platform]").forEach((link) => {
+        link.addEventListener("click", () => {
+          setPlatform(link.getAttribute("data-open-platform"));
         });
       });
 
@@ -1550,11 +1591,15 @@
             }
 
             if (bestWin) {
-              if (dlWin && bestWin.downloadUrl) dlWin.href = bestWin.downloadUrl;
+              if (bestWin.downloadUrl) {
+                document.querySelectorAll('[data-dl-direct="windows"]').forEach((el) => {
+                  el.href = bestWin.downloadUrl;
+                });
+              }
               const viSpan = document.querySelector('[data-dl-label="windows-vi"]');
               const enSpan = document.querySelector('[data-dl-label="windows-en"]');
-              if (viSpan) viSpan.textContent = "Tải cho Windows (.zip · " + bestWin.ver.label + ")";
-              if (enSpan) enSpan.textContent = "Download for Windows (.zip · " + bestWin.ver.label + ")";
+              if (viSpan) viSpan.textContent = "tải trực tiếp bản .zip (" + bestWin.ver.label + ")";
+              if (enSpan) enSpan.textContent = "download the portable .zip directly (" + bestWin.ver.label + ")";
               if (bestWin.pageUrl) {
                 document.querySelectorAll('[data-release-link="windows"]').forEach((el) => {
                   el.href = bestWin.pageUrl;
