@@ -1,4 +1,4 @@
-# Copyright (C) 2026 lnson
+﻿# Copyright (C) 2026 lnson
 # SPDX-License-Identifier: GPL-3.0-only
 #
 # Generates microsoft/winget-pkgs manifests under
@@ -83,10 +83,10 @@ PackageLocale: en-US
 Publisher: lnson
 PublisherUrl: https://github.com/lnson
 PublisherSupportUrl: https://github.com/lnson/OKeyTreIME/issues
-PrivacyUrl: https://okeytre.com/#privacy
+PrivacyUrl: https://okeytre.com/ime/#privacy
 Author: lnson
 PackageName: ÔKêyTre
-PackageUrl: https://okeytre.com/
+PackageUrl: https://okeytre.com/ime/
 License: GPL-3.0-only
 LicenseUrl: https://github.com/lnson/OKeyTreIME/blob/main/LICENSE
 Copyright: Copyright (C) 2026 lnson
