@@ -484,7 +484,8 @@ data = json.loads(raw)
 if "error" in data:
     sys.stderr.write(f"Chrome Web Store publish error:\n{json.dumps(data, indent=2)}\n")
     sys.exit(1)
-print(f"    State: {data.get(\"state\", \"SUBMITTED\")}")
+    state = data.get("state", "SUBMITTED")
+    print(f"    State: {state}")
 ' <<<"$PUBLISH_RESP"
     echo "✅ Submitted v${VERSION} to Chrome Web Store!"
   fi
