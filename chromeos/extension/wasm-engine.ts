@@ -22,6 +22,7 @@ export type OKTModifierMask = number;
 export interface ImeEditAction {
   readonly backspaceCount: number;
   readonly text: string;
+  readonly clearSelectionFirst?: boolean;
 }
 
 export interface SessionOptions {

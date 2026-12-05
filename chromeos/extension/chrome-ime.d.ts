@@ -147,9 +147,29 @@ declare namespace chrome {
         text: string;
       }
 
+      interface SetCompositionParameters {
+        contextID: number;
+        text: string;
+        selectionStart?: number;
+        selectionEnd?: number;
+        cursor: number;
+      }
+
+      interface ClearCompositionParameters {
+        contextID: number;
+      }
+
       function setMenuItems(
         parameters: MenuParameters,
         callback?: () => void
+      ): void;
+      function setComposition(
+        parameters: SetCompositionParameters,
+        callback?: (success: boolean) => void
+      ): void;
+      function clearComposition(
+        parameters: ClearCompositionParameters,
+        callback?: (success: boolean) => void
       ): void;
       function deleteSurroundingText(
         parameters: DeleteSurroundingTextParameters,

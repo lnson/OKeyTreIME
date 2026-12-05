@@ -208,6 +208,36 @@ export function isCaretWordBoundary(
   );
 }
 
+function normalizeSelectionBounds(surroundingInfo: SurroundingTextSnapshot): {
+  readonly selStart: number;
+  readonly selEnd: number;
+  readonly hasSelection: boolean;
+} {
+  const { text, focus, anchor, offset = 0 } = surroundingInfo;
+  const resolveOffset = (pos: number): number => {
+    const raw =
+      offset > 0 &&
+      pos > text.length &&
+      pos >= offset &&
+      pos - offset <= text.length
+        ? pos - offset
+        : pos;
+    return Math.max(0, Math.min(text.length, raw));
+  };
+  const resolvedFocus = resolveOffset(focus);
+  const resolvedAnchor =
+    typeof anchor === "number" ? resolveOffset(anchor) : resolvedFocus;
+  const selStart = Math.min(resolvedFocus, resolvedAnchor);
+  const selEnd = Math.max(resolvedFocus, resolvedAnchor);
+  return { selStart, selEnd, hasSelection: selStart !== selEnd };
+}
+
+function isControlOrNavigationInput(inputStr: string): boolean {
+  if (inputStr.length !== 1) return false;
+  const ch = inputStr.charCodeAt(0);
+  return ch < 0x0020 || ch === 0x007f || (ch >= 0xf700 && ch <= 0xf8ff);
+}
+
 export function extractSurroundingWord(
   engine: OKeyTreWasmEngine,
   surroundingInfo: SurroundingTextSnapshot | null | undefined
@@ -215,38 +245,41 @@ export function extractSurroundingWord(
   if (!surroundingInfo || typeof surroundingInfo.text !== "string") {
     return null;
   }
-  const { text, focus, anchor, offset = 0 } = surroundingInfo;
+  const { text, focus } = surroundingInfo;
   if (text.length === 0 || typeof focus !== "number") {
     return null;
   }
-  if (typeof anchor === "number" && anchor !== focus) {
-    return null;
+
+  const { selStart, selEnd, hasSelection } =
+    normalizeSelectionBounds(surroundingInfo);
+  if (hasSelection) {
+    // Allow seeding the unselected user-typed prefix when an inline-autocomplete
+    // tail (e.g. Omnibox `tie[nphong]`) is selected to the end of the text.
+    if (selStart <= 0 || selEnd < text.length) {
+      return null;
+    }
   }
 
-  // Chromium passes `focus` relative to `text` (or document offset if > text.length).
-  const rawCaret =
-    offset > 0 &&
-    focus > text.length &&
-    focus >= offset &&
-    focus - offset <= text.length
-      ? focus - offset
-      : focus;
-  const clampedCaret = Math.max(0, Math.min(text.length, rawCaret));
+  const effectiveText = hasSelection ? text.slice(0, selStart) : text;
+  const clampedCaret = selStart;
 
   let start = clampedCaret;
-  while (start > 0 && !isCaretWordBoundary(engine, text.charCodeAt(start - 1))) {
+  while (
+    start > 0 &&
+    !isCaretWordBoundary(engine, effectiveText.charCodeAt(start - 1))
+  ) {
     start--;
   }
 
   let end = clampedCaret;
   while (
-    end < text.length &&
-    !isCaretWordBoundary(engine, text.charCodeAt(end))
+    end < effectiveText.length &&
+    !isCaretWordBoundary(engine, effectiveText.charCodeAt(end))
   ) {
     end++;
   }
 
-  const word = text.slice(start, end);
+  const word = effectiveText.slice(start, end);
   const caretOffset = clampedCaret - start;
   if (!word || caretOffset <= 0) {
     return null;
@@ -406,6 +439,7 @@ export class ChromeOsImeController {
   private surroundingInfo: SurroundingTextSnapshot | null = null;
   private contextType = "text";
   private unackedCursorDelta = 0;
+  private pendingAutocompleteKey = false;
 
   constructor(
     engine: OKeyTreWasmEngine,
@@ -489,6 +523,7 @@ export class ChromeOsImeController {
     this.contextType = context?.type || "text";
     this.surroundingInfo = null;
     this.unackedCursorDelta = 0;
+    this.pendingAutocompleteKey = false;
     this.dualShift.reset();
     this.dualControl.reset();
     this.session.reset();
@@ -498,6 +533,7 @@ export class ChromeOsImeController {
     this.contextType = "none";
     this.surroundingInfo = null;
     this.unackedCursorDelta = 0;
+    this.pendingAutocompleteKey = false;
     this.dualShift.reset();
     this.dualControl.reset();
     this.session.reset();
@@ -505,8 +541,23 @@ export class ChromeOsImeController {
 
   onReset(): void {
     this.unackedCursorDelta = 0;
+    this.pendingAutocompleteKey = false;
     this.dualShift.reset();
     this.session.reset();
+  }
+
+  private hasActiveSelection(): boolean {
+    if (!this.surroundingInfo || typeof this.surroundingInfo.text !== "string") {
+      return false;
+    }
+    return normalizeSelectionBounds(this.surroundingInfo).hasSelection;
+  }
+
+  private finalizeEdit(edit: ImeEditAction): ImeEditAction {
+    const clearSelectionFirst =
+      edit.backspaceCount > 0 && this.hasActiveSelection();
+    this.updateLocalSurroundingMirror(edit);
+    return clearSelectionFirst ? { ...edit, clearSelectionFirst: true } : edit;
   }
 
   onSurroundingTextChanged(
@@ -517,25 +568,42 @@ export class ChromeOsImeController {
     this.surroundingInfo = surroundingInfo ?? null;
     this.unackedCursorDelta = 0;
 
-    if (!surroundingInfo) return;
-    if (
-      typeof surroundingInfo.anchor === "number" &&
-      typeof surroundingInfo.focus === "number" &&
-      surroundingInfo.anchor !== surroundingInfo.focus
-    ) {
-      this.session.reset();
+    if (!surroundingInfo || typeof surroundingInfo.text !== "string") {
+      this.pendingAutocompleteKey = false;
+      return;
+    }
+
+    const { selStart, selEnd, hasSelection } =
+      normalizeSelectionBounds(surroundingInfo);
+
+    if (hasSelection) {
+      // Preserve the active word buffer when the browser Omnibox / combobox
+      // appends a selected inline-autocomplete suffix (e.g. `tie[nphong]`).
+      const prevPrefix = prev
+        ? prev.text.slice(0, normalizeSelectionBounds(prev).selStart)
+        : null;
+      const nextPrefix = surroundingInfo.text.slice(0, selStart);
+      const isInlineAutocomplete =
+        selStart > 0 &&
+        selEnd === surroundingInfo.text.length &&
+        (this.pendingAutocompleteKey ||
+          (prevPrefix !== null && prevPrefix === nextPrefix));
+      this.pendingAutocompleteKey = false;
+      if (!isInlineAutocomplete) {
+        this.session.reset();
+      }
       return;
     }
 
     // Any caret movement without a text change (arrow navigation, mouse click,
-    // touchpad tap, word jump) resets the session so the next keystroke seeds
-    // the full untrimmed word at the new caret from `surroundingInfo`.
-    if (
-      prev &&
-      prev.text === surroundingInfo.text &&
-      prev.focus !== surroundingInfo.focus
-    ) {
-      this.session.reset();
+    // touchpad tap, word jump, or accepting autocomplete) resets the session so
+    // the next keystroke seeds the full untrimmed word from `surroundingInfo`.
+    if (prev && typeof prev.text === "string") {
+      const prevBounds = normalizeSelectionBounds(prev);
+      if (prev.text === surroundingInfo.text && prevBounds.selStart !== selStart) {
+        this.pendingAutocompleteKey = false;
+        this.session.reset();
+      }
     }
   }
 
@@ -578,8 +646,8 @@ export class ChromeOsImeController {
       if (!restoreEdit) {
         return { handled: false };
       }
-      this.updateLocalSurroundingMirror(restoreEdit);
-      return { handled: true, edit: restoreEdit };
+      this.pendingAutocompleteKey = true;
+      return { handled: true, edit: this.finalizeEdit(restoreEdit) };
     }
 
     if (keyData.type !== "keydown") {
@@ -588,6 +656,7 @@ export class ChromeOsImeController {
 
     if (!this.isActive) {
       this.unackedCursorDelta = 0;
+      this.pendingAutocompleteKey = false;
       this.session.reset();
       return { handled: false };
     }
@@ -598,15 +667,32 @@ export class ChromeOsImeController {
     }
 
     const disrupting = OKTMod.CONTROL | OKTMod.OPTION | OKTMod.COMMAND;
-    if (mapped.modifiers === OKTMod.NONE && mapped.input === "") {
+    const isDisrupted = (mapped.modifiers & disrupting) !== 0;
+    const isControlOrNav = isControlOrNavigationInput(mapped.input);
+    this.pendingAutocompleteKey = !isDisrupted && !isControlOrNav;
+
+    // When text is actively selected (such as an Omnibox inline-autocomplete
+    // suffix `tie[nphong]`), Backspace/Delete deletes only the selection and
+    // Left/Right collapses the selection rather than stepping inside the word.
+    if (
+      !isDisrupted &&
+      this.hasActiveSelection() &&
+      (mapped.input === "\u007F" ||
+        mapped.input === "\uF728" ||
+        mapped.input === "\uF702" ||
+        mapped.input === "\uF703")
+    ) {
+      this.unackedCursorDelta = 0;
+      this.session.reset();
+      return { handled: false };
+    }
+
+    if (mapped.modifiers === OKTMod.NONE && mapped.input === "\uF702") {
       this.unackedCursorDelta -= 1;
-    } else if (mapped.modifiers === OKTMod.NONE && mapped.input === "") {
+    } else if (mapped.modifiers === OKTMod.NONE && mapped.input === "\uF703") {
       this.unackedCursorDelta += 1;
     }
-    if (
-      (mapped.modifiers & disrupting) === 0 &&
-      !shouldSkipCaretSeedForInput(mapped.input, mapped.modifiers)
-    ) {
+    if (!isDisrupted && !shouldSkipCaretSeedForInput(mapped.input, mapped.modifiers)) {
       this.seedCaretIfNeeded();
     }
 
@@ -614,8 +700,7 @@ export class ChromeOsImeController {
     if (!edit) {
       return { handled: false };
     }
-    this.updateLocalSurroundingMirror(edit);
-    return { handled: true, edit };
+    return { handled: true, edit: this.finalizeEdit(edit) };
   }
 
   private updateLocalSurroundingMirror(edit: ImeEditAction): void {
@@ -623,14 +708,32 @@ export class ChromeOsImeController {
       this.unackedCursorDelta = 0;
       return;
     }
-    const { text, focus, anchor } = this.surroundingInfo;
-    if (typeof focus !== "number" || (typeof anchor === "number" && anchor !== focus)) {
+    const { text, focus } = this.surroundingInfo;
+    if (typeof focus !== "number") {
       this.unackedCursorDelta = 0;
+      return;
+    }
+    const { selStart, selEnd, hasSelection } = normalizeSelectionBounds(
+      this.surroundingInfo
+    );
+    if (hasSelection) {
+      this.unackedCursorDelta = 0;
+      const baseText = text.slice(0, selStart) + text.slice(selEnd);
+      const delStart = Math.max(0, selStart - edit.backspaceCount);
+      const nextText =
+        baseText.slice(0, delStart) + edit.text + baseText.slice(selStart);
+      const nextFocus = delStart + edit.text.length;
+      this.surroundingInfo = {
+        ...this.surroundingInfo,
+        text: nextText,
+        focus: nextFocus,
+        anchor: nextFocus,
+      };
       return;
     }
     const effectiveFocus = Math.max(
       0,
-      Math.min(text.length, focus + this.unackedCursorDelta)
+      Math.min(text.length, selStart + this.unackedCursorDelta)
     );
     this.unackedCursorDelta = 0;
     const delStart = Math.max(0, effectiveFocus - edit.backspaceCount);

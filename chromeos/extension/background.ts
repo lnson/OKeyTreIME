@@ -23,6 +23,7 @@ let activeEngineId: string = ENGINE_ID;
 let activeContextId = -1;
 let editChain: Promise<void> = Promise.resolve();
 let pendingEditsCount = 0;
+let suppressSurroundingUpdates = false;
 
 async function loadStoredSettings(): Promise<ImeSettings> {
   const defaultWithLocale: ImeSettings = {
@@ -165,21 +166,55 @@ function enqueueImeEdit(
     .then(async () => {
       const chromeGlobal = chrome as Partial<typeof chrome>;
       if (contextID === -1 || !chromeGlobal.input?.ime) return;
-      if (edit.backspaceCount > 0) {
-        await new Promise<void>((resolve) => {
-          chrome.input.ime.deleteSurroundingText(
-            {
-              engineID,
-              contextID,
-              offset: -edit.backspaceCount,
-              length: edit.backspaceCount,
-            },
-            () => {
+      const hasCommit = Boolean(edit.text && edit.text.length > 0);
+      if (hasCommit && (edit.clearSelectionFirst || edit.backspaceCount > 0)) {
+        suppressSurroundingUpdates = true;
+      }
+      try {
+        // When an inline-autocomplete suffix is selected (e.g. Omnibox `tie[nphong]`),
+        // `InputMethodAsh::DeleteSurroundingText` is a no-op while selection is non-empty.
+        // Replacing the selection with a temporary 1-char composition (which also suppresses
+        // Omnibox inline autocomplete) and immediately clearing that composition collapses
+        // the caret cleanly to the end of the user-typed prefix (`tie|`).
+        if (edit.clearSelectionFirst && edit.backspaceCount > 0) {
+          await new Promise<void>((resolve) => {
+            chrome.input.ime.setComposition(
+              {
+                contextID,
+                text: " ",
+                cursor: 1,
+              },
+              () => {
+                void chrome.runtime.lastError;
+                resolve();
+              }
+            );
+          });
+          await new Promise<void>((resolve) => {
+            chrome.input.ime.clearComposition({ contextID }, () => {
               void chrome.runtime.lastError;
               resolve();
-            }
-          );
-        });
+            });
+          });
+        }
+        if (edit.backspaceCount > 0) {
+          await new Promise<void>((resolve) => {
+            chrome.input.ime.deleteSurroundingText(
+              {
+                engineID,
+                contextID,
+                offset: -edit.backspaceCount,
+                length: edit.backspaceCount,
+              },
+              () => {
+                void chrome.runtime.lastError;
+                resolve();
+              }
+            );
+          });
+        }
+      } finally {
+        suppressSurroundingUpdates = false;
       }
       if (edit.text && edit.text.length > 0) {
         await new Promise<void>((resolve) => {
@@ -258,6 +293,9 @@ if (chromeGlobal.input?.ime) {
 
   chrome.input.ime.onSurroundingTextChanged.addListener(
     (_engineID, surroundingInfo) => {
+      if (suppressSurroundingUpdates) {
+        return;
+      }
       if (controller) {
         controller.onSurroundingTextChanged(surroundingInfo);
       }

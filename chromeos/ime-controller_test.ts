@@ -331,6 +331,134 @@ void test("Left/Right arrow keys on ChromeOS ('Left'/'Right') update previous wo
   assert.equal(canvasField.text, "chào ban");
 });
 
+void test("Browser Omnibox inline-autocomplete selection ('tie[nphong]' + 'e' -> 'tiê')", () => {
+  const ctrl = new ChromeOsImeController(engine, { style: InputStyle.TELEX });
+
+  // Simulate Chrome's OmniboxViewViews (reversed selection: anchor at end, focus at user caret)
+  class SimulatedOmnibox {
+    text = "https://google.com";
+    anchor = 18;
+    focus = 0;
+    readonly history: readonly string[] = ["tienphong.vn", "tiênphong"];
+
+    constructor() {
+      ctrl.onFocus({ type: "url" });
+      this.notify();
+    }
+
+    private notify(): void {
+      ctrl.onSurroundingTextChanged({
+        text: this.text,
+        focus: this.focus,
+        anchor: this.anchor,
+        offset: 0,
+      });
+    }
+
+    private applyInlineAutocomplete(userTyped: string): void {
+      const match = this.history.find(
+        (entry) => entry.startsWith(userTyped) && entry.length > userTyped.length
+      );
+      if (match) {
+        this.text = match;
+        this.anchor = match.length; // Reversed selection in OmniboxViewViews
+        this.focus = userTyped.length;
+      } else {
+        this.text = userTyped;
+        this.anchor = userTyped.length;
+        this.focus = userTyped.length;
+      }
+      this.notify();
+    }
+
+    typeKey(key: string): { clearSelectionFirst?: boolean } | undefined {
+      const selStart = Math.min(this.focus, this.anchor);
+      const selEnd = Math.max(this.focus, this.anchor);
+      const hasSel = selStart !== selEnd;
+
+      const res = ctrl.processKeyEvent({
+        type: "keydown",
+        key,
+        code: key.length === 1 ? `Key${key.toUpperCase()}` : key,
+      });
+
+      if (res.handled && res.edit) {
+        let base = this.text;
+        let caret = selStart;
+        if (hasSel) {
+          // Verify background.ts receives clearSelectionFirst when backspaceCount > 0 with selection
+          if (res.edit.backspaceCount > 0) {
+            assert.equal(res.edit.clearSelectionFirst, true);
+          }
+          base = base.slice(0, selStart) + base.slice(selEnd);
+        } else if (res.edit.backspaceCount > 0) {
+          // Mimic InputMethodAsh::DeleteSurroundingText ignoring deletion if selection wasn't cleared
+          assert.equal(this.focus, this.anchor);
+        }
+        const delStart = Math.max(0, caret - res.edit.backspaceCount);
+        const committed =
+          base.slice(0, delStart) + res.edit.text + base.slice(caret);
+        this.applyInlineAutocomplete(committed);
+        return res.edit;
+      }
+
+      if (key === "Backspace") {
+        if (hasSel) {
+          this.text = this.text.slice(0, selStart) + this.text.slice(selEnd);
+          this.focus = selStart;
+          this.anchor = selStart;
+        } else if (selStart > 0) {
+          this.text =
+            this.text.slice(0, selStart - 1) + this.text.slice(selStart);
+          this.focus = selStart - 1;
+          this.anchor = selStart - 1;
+        }
+        this.notify();
+        return undefined;
+      }
+
+      const nextTyped =
+        this.text.slice(0, selStart) + key + this.text.slice(selEnd);
+      this.applyInlineAutocomplete(nextTyped);
+      return undefined;
+    }
+
+    get unselectedText(): string {
+      return this.text.slice(0, Math.min(this.focus, this.anchor));
+    }
+  }
+
+  // 1. Type "tie" -> Omnibox displays "tie[nphong.vn]", then type "e" -> "tiê[nphong]" -> "n" + "s" -> "tiến"
+  const omnibox = new SimulatedOmnibox();
+  omnibox.typeKey("t");
+  assert.equal(omnibox.text, "tienphong.vn");
+  assert.equal(omnibox.unselectedText, "t");
+  omnibox.typeKey("i");
+  omnibox.typeKey("e");
+  assert.equal(omnibox.text, "tienphong.vn");
+  assert.equal(omnibox.unselectedText, "tie");
+
+  const editE = omnibox.typeKey("e");
+  assert.equal(editE?.clearSelectionFirst, true);
+  assert.equal(omnibox.unselectedText, "tiê");
+  assert.equal(omnibox.text, "tiênphong");
+
+  omnibox.typeKey("n");
+  assert.equal(omnibox.unselectedText, "tiên");
+  omnibox.typeKey("s");
+  assert.equal(omnibox.text, "tiến");
+
+  // 2. Type "tie" -> "tie[nphong.vn]", press Backspace once (clears only "[nphong.vn]"), then type "e" -> "tiê"
+  const omnibox2 = new SimulatedOmnibox();
+  omnibox2.typeKey("t");
+  omnibox2.typeKey("i");
+  omnibox2.typeKey("e");
+  omnibox2.typeKey("Backspace");
+  assert.equal(omnibox2.text, "tie");
+  omnibox2.typeKey("e");
+  assert.equal(omnibox2.unselectedText, "tiê");
+});
+
 void test("Password fields bypass IME completely", () => {
   const ctrl = new ChromeOsImeController(engine, { style: InputStyle.TELEX });
   ctrl.onFocus({ type: "password" });
