@@ -39,8 +39,7 @@
       "id": "okeytre_vi",
       "description": "__MSG_imeDescription__",
       "language": [
-        "vi",
-        "en-US"
+        "vi"
       ],
       "layouts": [
         "us"

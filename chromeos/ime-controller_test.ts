@@ -288,11 +288,20 @@ void test("Chrome i18n _locales catalogs and manifest placeholders are valid", a
     fs.readFile(path.resolve(candidateDir, "options.html")).then(decodeText),
   ]);
 
-  const manifest = JSON.parse(manifestRaw) as { default_locale?: string };
+  const manifest = JSON.parse(manifestRaw) as {
+    default_locale?: string;
+    input_components?: Array<{ language?: string[]; layouts?: string[] }>;
+  };
   const en = JSON.parse(enRaw) as Record<string, { message: string }>;
   const vi = JSON.parse(viRaw) as Record<string, { message: string }>;
 
   assert.equal(manifest.default_locale, "en");
+  // Primary language must be solely ["vi"] so ChromeOS's shelf indicator shows "VI" rather than "EN".
+  assert.deepEqual(manifest.input_components?.[0]?.language, ["vi"]);
+  assert.deepEqual(manifest.input_components?.[0]?.layouts, ["us"]);
+  // ASCII input-method name "OKeyTre" so users can search for it before enabling a Vietnamese IME.
+  assert.equal(en["imeName"]?.message, "OKeyTre");
+  assert.equal(vi["imeName"]?.message, "OKeyTre");
   assert.deepEqual(Object.keys(en).sort(), Object.keys(vi).sort());
 
   // Verify every __MSG_...__ placeholder in manifest.json exists in _locales

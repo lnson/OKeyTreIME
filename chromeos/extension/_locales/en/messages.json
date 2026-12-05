@@ -16,7 +16,7 @@
     "description": "Tooltip for toolbar icon."
   },
   "imeName": {
-    "message": "ÔKêyTre (Vietnamese)",
+    "message": "OKeyTre",
     "description": "Input method name in ChromeOS Keyboard and inputs settings."
   },
   "imeDescription": {
@@ -108,11 +108,11 @@
     "description": "Step 1 of Chromebook activation guide."
   },
   "activateStep2": {
-    "message": "Click **Add input methods**, search for **ÔKêyTre**, and add it.",
+    "message": "Click **Add input methods**, search for **OKeyTre**, and add it.",
     "description": "Step 2 of Chromebook activation guide."
   },
   "activateStep3": {
-    "message": "Press **Ctrl + Space** to switch to **ÔKêyTre**.",
+    "message": "Press **Ctrl + Space** to switch to **OKeyTre**.",
     "description": "Step 3 of Chromebook activation guide."
   }
 }
