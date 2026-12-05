@@ -21,6 +21,14 @@ final class InputSourceManager: ObservableObject {
     private var lastCheckedSource: TISInputSource?
     private var activeControllerIDs: Set<ObjectIdentifier> = []
     private var cocoaSelectionObserver: NSObjectProtocol?
+    private var workspaceLaunchObserver: NSObjectProtocol?
+    private var lastSelfHealAttemptAt: Date = .distantPast
+
+    private nonisolated static let settingsAppBundleIDs: Set<String> = [
+        "com.apple.systempreferences",
+        "com.apple.Settings",
+        "com.apple.Keyboard-Settings.extension",
+    ]
 
     private init() {
         updateCurrentSource()
@@ -30,6 +38,9 @@ final class InputSourceManager: ObservableObject {
     deinit {
         if let cocoaSelectionObserver {
             NotificationCenter.default.removeObserver(cocoaSelectionObserver)
+        }
+        if let workspaceLaunchObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(workspaceLaunchObserver)
         }
     }
 
@@ -70,6 +81,11 @@ final class InputSourceManager: ObservableObject {
         activeControllerIDs.insert(ObjectIdentifier(controller))
         lastCheckedSource = nil
         updateCurrentSource()
+        // Check asynchronously on the next run-loop turn so `activateServer(_:)` returns
+        // immediately without blocking the client app's `IMKInputSession` RPC.
+        DispatchQueue.main.async { [weak self] in
+            self?.healEnabledInputSourceIfOrphaned()
+        }
     }
 
     func noteIMKControllerDeactivated(_ controller: AnyObject) {
@@ -176,6 +192,89 @@ final class InputSourceManager: ObservableObject {
         ) { [weak self] _ in
             self?.updateCurrentSource()
         }
+
+        guard !ProcessInfo.isAutomatedEnvironment else { return }
+        workspaceLaunchObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didLaunchApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { notification in
+            guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  let bundleID = app.bundleIdentifier,
+                  Self.settingsAppBundleIDs.contains(bundleID) else {
+                return
+            }
+            // Clear `KeyboardSettings.appex`'s sandboxed `IntlDataCache` copy before the user
+            // edits Input Sources so saving other keyboards never omits `/Library/Input Methods/OKeyTre.app`.
+            Self.clearKeyboardSettingsExtensionIntlDataCache()
+            Self.ensureRegisteredIfInstalled()
+        }
+    }
+
+    /// Determines whether an active `IMKInputController` activation requires re-enabling
+    /// `com.okeytre.inputmethod.OKeyTre` in `com.apple.HIToolbox` (`AppleEnabledInputSources`),
+    /// healing torn state where `TextInputMenuAgent` shows `ÔKT` but `AppleEnabledInputSources`
+    /// dropped it (which otherwise flips the keyboard back to `U.S.` on every window switch).
+    nonisolated static func shouldSelfHealOrphanedActivation(
+        hasActiveControllers: Bool,
+        isEnabledInHIToolbox: Bool,
+        now: Date,
+        lastAttemptAt: Date,
+        cooldown: TimeInterval = 2.0
+    ) -> Bool {
+        guard hasActiveControllers, !isEnabledInHIToolbox else {
+            return false
+        }
+        return now.timeIntervalSince(lastAttemptAt) >= cooldown
+    }
+
+    /// Re-enables `/Library/Input Methods/OKeyTre.app` in `com.apple.HIToolbox` when the user
+    /// actively selected `ÔKT` (`activeControllerIDs` non-empty) while `AppleEnabledInputSources`
+    /// is missing `OKeyTre`. Never fires if the user intentionally removed `ÔKT` and is not using it.
+    func healEnabledInputSourceIfOrphaned() {
+        guard !ProcessInfo.isAutomatedEnvironment, !activeControllerIDs.isEmpty else {
+            return
+        }
+        let filter: CFDictionary = [
+            kTISPropertyInputSourceID as String: Self.okeyTreInputSourceID,
+        ] as CFDictionary
+        Self.invalidateLocalHIToolboxInputSourceState()
+        let isEnabled = Self.findEnabledInputSource(filter: filter) != nil
+        let now = Date()
+        guard Self.shouldSelfHealOrphanedActivation(
+            hasActiveControllers: !activeControllerIDs.isEmpty,
+            isEnabledInHIToolbox: isEnabled,
+            now: now,
+            lastAttemptAt: lastSelfHealAttemptAt
+        ) else {
+            return
+        }
+        lastSelfHealAttemptAt = now
+
+        let systemInstalledURL = URL(fileURLWithPath: "/Library/Input Methods/OKeyTre.app")
+        let bundleURL = FileManager.default.fileExists(atPath: systemInstalledURL.path)
+            ? systemInstalledURL
+            : Bundle.main.bundleURL
+
+        Self.clearKeyboardSettingsExtensionIntlDataCache()
+        Self.clearInputSourcePasteboardCaches()
+        Self.invalidateLocalHIToolboxInputSourceState()
+        _ = TISRegisterInputSource(bundleURL as CFURL)
+        Self.invalidateLocalHIToolboxInputSourceState()
+
+        let matchedSources = (TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource]) ?? []
+        for source in matchedSources {
+            _ = TISEnableInputSource(source)
+        }
+        if let enabled = Self.findEnabledInputSource(filter: filter) ?? matchedSources.first {
+            _ = TISSelectInputSource(enabled)
+        }
+        CFPreferencesAppSynchronize("com.apple.HIToolbox" as CFString)
+        CFPreferencesAppSynchronize("com.apple.inputsources" as CFString)
+        Self.repopulateSelectableInputSourcesInUIOrderPasteboard()
+        Self.postInputSourceChangedNotifications(didSelect: true)
+        lastCheckedSource = nil
+        updateCurrentSource()
     }
 
     private static var didFinishLaunchingForHelper = false
@@ -448,6 +547,45 @@ final class InputSourceManager: ObservableObject {
         Darwin._exit(ok ? 0 : 1)
     }
 
+    /// Switches macOS away from `ÔKêyTre` to the user's preferred ASCII keyboard layout before
+    /// `preinstall` stops the running `IMKServer` binary, allowing open AppKit apps (such as Xcode)
+    /// to cleanly run `deactivateServer:` instead of caching a dead `IMKInputSession` Mach port.
+    static func runPrepareForUpgradeHelperAndExit() -> Never {
+        let app = NSApplication.shared
+        _ = app.setActivationPolicy(.accessory)
+        if !app.isRunning && !didFinishLaunchingForHelper {
+            didFinishLaunchingForHelper = true
+            app.finishLaunching()
+            pumpEventLoop(for: 0.05)
+        }
+
+        invalidateLocalHIToolboxInputSourceState()
+        if isCurrentlySelectedInTIS(),
+           let asciiSource = preferredFallbackKeyboardLayout() {
+            selectInputSourceReliably(asciiSource)
+            CFPreferencesAppSynchronize("com.apple.HIToolbox" as CFString)
+            postInputSourceChangedNotifications(didSelect: true)
+            pumpEventLoop(for: 0.30)
+        }
+        Darwin._exit(0)
+    }
+
+    private static func preferredFallbackKeyboardLayout() -> TISInputSource? {
+        if let ascii = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue() {
+            let id = stringProperty(kTISPropertyInputSourceID, of: ascii) ?? ""
+            if !isOKeyTreInputSource(sourceID: id, bundleID: stringProperty(kTISPropertyBundleID, of: ascii)) {
+                return ascii
+            }
+        }
+        for fallbackID in ["com.apple.keylayout.US", "com.apple.keylayout.ABC"] {
+            let filter = [kTISPropertyInputSourceID as String: fallbackID] as CFDictionary
+            if let source = findEnabledInputSource(filter: filter) {
+                return source
+            }
+        }
+        return nil
+    }
+
     private static func hasOtherRunningOKeyTreInstance() -> Bool {
         let myPID = ProcessInfo.processInfo.processIdentifier
         return NSRunningApplication.runningApplications(withBundleIdentifier: okeyTreInputSourceID)
@@ -594,21 +732,33 @@ final class InputSourceManager: ObservableObject {
     /// `IntlDataCache`). Without this, `KeyboardSettings` can stay pinned to a pre-install cache
     /// that lacks `OKeyTre`, dropping `inputSourceToBeEnabled` and hiding `ÔKêyTre` from `+`.
     private nonisolated static func clearKeyboardSettingsExtensionIntlDataCache() {
+        let fm = FileManager.default
+        var candidateDirs: [URL] = []
+
         var buffer = [CChar](repeating: 0, count: Int(PATH_MAX))
         let len = confstr(_CS_DARWIN_USER_CACHE_DIR, &buffer, buffer.count)
-        guard len > 0, len <= buffer.count else { return }
-        let cacheRoot = String(cString: buffer)
-        let extCacheDir = URL(fileURLWithPath: cacheRoot, isDirectory: true)
-            .appendingPathComponent("com.apple.Keyboard-Settings.extension", isDirectory: true)
-        let fm = FileManager.default
-        guard let entries = try? fm.contentsOfDirectory(
-            at: extCacheDir,
-            includingPropertiesForKeys: nil
-        ) else {
-            return
+        if len > 0, len <= buffer.count {
+            let cacheRoot = String(cString: buffer)
+            candidateDirs.append(
+                URL(fileURLWithPath: cacheRoot, isDirectory: true)
+                    .appendingPathComponent("com.apple.Keyboard-Settings.extension", isDirectory: true)
+            )
         }
-        for url in entries where url.lastPathComponent.hasPrefix("com.apple.IntlDataCache") {
-            try? fm.removeItem(at: url)
+
+        let containerCachesDir = fm.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Containers/com.apple.Keyboard-Settings.extension/Data/Library/Caches", isDirectory: true)
+        candidateDirs.append(containerCachesDir)
+
+        for dir in candidateDirs {
+            guard let entries = try? fm.contentsOfDirectory(
+                at: dir,
+                includingPropertiesForKeys: nil
+            ) else {
+                continue
+            }
+            for url in entries where url.lastPathComponent.hasPrefix("com.apple.IntlDataCache") {
+                try? fm.removeItem(at: url)
+            }
         }
     }
 

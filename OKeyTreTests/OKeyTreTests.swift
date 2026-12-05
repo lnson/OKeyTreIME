@@ -996,9 +996,66 @@ struct OKeyTreTests {
         #expect(defaults.string(forKey: PermissionManager.lastRegisteredCDHashDefaultsKey) == "4444dddd")
         #expect(defaults.string(forKey: PermissionManager.lastRegisteredTeamIDDefaultsKey) == nil)
 
-        // 7. Live test-host binary exposes a valid CodeSigningIdentity
+        // 7. Live test-host binary exposes a valid, cached CodeSigningIdentity
         let current = CodeSigningIdentity.current()
         #expect(current != nil)
         #expect(current?.cdHashHex.isEmpty == false)
+        #expect(CodeSigningIdentity.current() == current)
+    }
+
+    @Test("InputSourceManager only self-heals AppleEnabledInputSources when an IMKController is active and HIToolbox lost enablement")
+    func testSelfHealOrphanedActivationPolicy() {
+        let t0 = Date(timeIntervalSince1970: 1_000)
+
+        // Normal enabled state: never self-heal
+        #expect(
+            InputSourceManager.shouldSelfHealOrphanedActivation(
+                hasActiveControllers: true,
+                isEnabledInHIToolbox: true,
+                now: t0,
+                lastAttemptAt: .distantPast
+            ) == false
+        )
+
+        // User intentionally removed ÔKT (no active IMKController): never force re-enable
+        #expect(
+            InputSourceManager.shouldSelfHealOrphanedActivation(
+                hasActiveControllers: false,
+                isEnabledInHIToolbox: false,
+                now: t0,
+                lastAttemptAt: .distantPast
+            ) == false
+        )
+
+        // Torn state (active IMKController while HIToolbox dropped AppleEnabledInputSources): heal once
+        #expect(
+            InputSourceManager.shouldSelfHealOrphanedActivation(
+                hasActiveControllers: true,
+                isEnabledInHIToolbox: false,
+                now: t0,
+                lastAttemptAt: .distantPast
+            ) == true
+        )
+
+        // Respects cooldown window to avoid notification loops
+        #expect(
+            InputSourceManager.shouldSelfHealOrphanedActivation(
+                hasActiveControllers: true,
+                isEnabledInHIToolbox: false,
+                now: t0.addingTimeInterval(0.5),
+                lastAttemptAt: t0,
+                cooldown: 2.0
+            ) == false
+        )
+        #expect(
+            InputSourceManager.shouldSelfHealOrphanedActivation(
+                hasActiveControllers: true,
+                isEnabledInHIToolbox: false,
+                now: t0.addingTimeInterval(2.5),
+                lastAttemptAt: t0,
+                cooldown: 2.0
+            ) == true
+        )
+        #expect(OKeyTreMain.prepareForUpgradeFlag == "--prepare-for-upgrade")
     }
 }

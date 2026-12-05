@@ -473,12 +473,16 @@ enum OKeyTreMain {
     nonisolated static let registerInputSourceFlag = "--register-input-source"
     nonisolated static let selectInputSourceFlag = "--select-input-source"
     nonisolated static let postinstallDelayFlag = "--postinstall-delay"
+    nonisolated static let prepareForUpgradeFlag = "--prepare-for-upgrade"
     nonisolated static let openSettingsFlag = "--open-settings"
 
     static func main() {
         let args = CommandLine.arguments
         if args.contains(registerAccessibilityFlag) {
             PermissionManager.runAccessibilityRegistrationHelperAndExit()
+        }
+        if args.contains(prepareForUpgradeFlag) {
+            InputSourceManager.runPrepareForUpgradeHelperAndExit()
         }
         if args.contains(registerInputSourceFlag) {
             InputSourceManager.runInputSourceRegistrationHelperAndExit(

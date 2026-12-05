@@ -291,8 +291,30 @@ else
 #!/bin/sh
 set -e
 
+CONSOLE_USER="$(/usr/bin/stat -f '%Su' /dev/console 2>/dev/null || true)"
+CONSOLE_UID="$(/usr/bin/stat -f '%u' /dev/console 2>/dev/null || true)"
+
+# Switch active input source away from ÔKêyTre BEFORE stopping IMKServer so open AppKit apps
+# (such as Xcode) cleanly run deactivateServer: instead of holding a dead IMKInputSession Mach port.
+# Guard with `grep -aq -- "--prepare-for-upgrade"` so upgrading from v0.4.1 or earlier (whose
+# installed binary does not recognize the flag and would enter `NSApplication.run()`) never blocks,
+# and bound execution with a 2-second watchdog.
+OLD_BIN="/Library/Input Methods/OKeyTre.app/Contents/MacOS/OKeyTre"
+if [ -x "$OLD_BIN" ] && /usr/bin/grep -aq -- "--prepare-for-upgrade" "$OLD_BIN" 2>/dev/null && \
+   [ -n "$CONSOLE_USER" ] && [ "$CONSOLE_USER" != "root" ] && [ "$CONSOLE_USER" != "loginwindow" ] && \
+   [ -n "$CONSOLE_UID" ]; then
+  /bin/launchctl asuser "$CONSOLE_UID" /usr/bin/sudo -u "$CONSOLE_USER" "$OLD_BIN" --prepare-for-upgrade >/dev/null 2>&1 &
+  PREP_PID=$!
+  ( /bin/sleep 2; /bin/kill -KILL "$PREP_PID" 2>/dev/null || true ) &
+  WATCHDOG_PID=$!
+  wait "$PREP_PID" 2>/dev/null || true
+  /bin/kill -KILL "$WATCHDOG_PID" 2>/dev/null || true
+fi
+
 # Stop any running standalone or IME instances cleanly before replacing the bundle.
-/usr/bin/killall OKeyTre OKeyTreIME 2>/dev/null || true
+/usr/bin/killall -TERM OKeyTre OKeyTreIME 2>/dev/null || true
+/bin/sleep 0.2
+/usr/bin/killall -KILL OKeyTre OKeyTreIME 2>/dev/null || true
 
 # Remove legacy standalone /Applications/OKeyTre.app if upgrading from v0.3.x or earlier.
 if [ -d "/Applications/OKeyTre.app" ]; then
@@ -300,7 +322,6 @@ if [ -d "/Applications/OKeyTre.app" ]; then
 fi
 
 # Remove any stale user-level Input Methods copies so /Library/Input Methods/OKeyTre.app is canonical.
-CONSOLE_USER="$(/usr/bin/stat -f '%Su' /dev/console 2>/dev/null || true)"
 if [ -n "$CONSOLE_USER" ] && [ "$CONSOLE_USER" != "root" ] && [ "$CONSOLE_USER" != "loginwindow" ]; then
   USER_HOME="$(/usr/bin/dscl . -read "/Users/$CONSOLE_USER" NFSHomeDirectory 2>/dev/null | /usr/bin/awk '{print $2}' || true)"
   if [ -n "$USER_HOME" ] && [ -d "$USER_HOME/Library/Input Methods" ]; then
