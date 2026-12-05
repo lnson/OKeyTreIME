@@ -505,8 +505,8 @@ if [[ "$DO_PUBLISH_GITHUB" -eq 1 ]]; then
   RELEASE_TITLE="ÔKêyTre v${VERSION} (ChromeOS)"
   RELEASE_NOTES="### Installation (ChromeOS / Chromebook)
 
-1. Install from the **Chrome Web Store** (recommended), or download \`$(basename "$VERSIONED_ZIP")\`, extract it, open \`chrome://extensions\`, enable **Developer mode**, and click **Load unpacked**.
-2. Open **ChromeOS Settings → Device → Keyboard and inputs → Input methods → Add input methods**, select **ÔKêyTre (Tiếng Việt)**, and switch with **Ctrl + Space**.
+1. Install from the **[Chrome Web Store](https://chromewebstore.google.com/detail/%C3%B4k%C3%AAytre-vietnamese-ime/hjibfdblmdhlajdbbkppfpmmakonligp)** (recommended), or download \`$(basename "$VERSIONED_ZIP")\`, extract it, open \`chrome://extensions\`, enable **Developer mode**, and click **Load unpacked**.
+2. Open **ChromeOS Settings → Device → Keyboard and inputs → Input methods → Add input methods**, search for **OKeyTre**, and switch with **Ctrl + Space**.
 
 **SHA-256 (\`$(basename "$VERSIONED_ZIP")\`):** \`${ZIP_SHA256}\`"
 
