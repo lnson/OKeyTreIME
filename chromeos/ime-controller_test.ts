@@ -21,15 +21,18 @@ const wasmPath =
 
 class SimulatedTextField {
   readonly ctrl: ChromeOsImeController;
+  readonly emitSurroundingEvents: boolean;
   text: string;
   caret: number;
 
   constructor(
     ctrl: ChromeOsImeController,
     text = "",
-    caret: number = text.length
+    caret: number = text.length,
+    emitSurroundingEvents = true
   ) {
     this.ctrl = ctrl;
+    this.emitSurroundingEvents = emitSurroundingEvents;
     this.text = text;
     this.caret = caret;
     this.ctrl.onFocus({ type: "text" });
@@ -37,6 +40,7 @@ class SimulatedTextField {
   }
 
   private notifySurrounding(now: number): void {
+    if (!this.emitSurroundingEvents) return;
     this.ctrl.onSurroundingTextChanged(
       {
         text: this.text,
@@ -89,17 +93,41 @@ class SimulatedTextField {
     }
     if (
       keyData.type === "keydown" &&
-      keyData.key.length === 1 &&
       !keyData.ctrlKey &&
       !keyData.altKey &&
       !keyData.metaKey
     ) {
-      this.text =
-        this.text.slice(0, this.caret) +
-        keyData.key +
-        this.text.slice(this.caret);
-      this.caret += keyData.key.length;
-      this.notifySurrounding(now);
+      if (keyData.key === "Left" || keyData.key === "ArrowLeft") {
+        if (this.caret > 0) {
+          this.caret -= 1;
+          this.notifySurrounding(now);
+        }
+        return false;
+      }
+      if (keyData.key === "Right" || keyData.key === "ArrowRight") {
+        if (this.caret < this.text.length) {
+          this.caret += 1;
+          this.notifySurrounding(now);
+        }
+        return false;
+      }
+      if (keyData.key === "Backspace") {
+        if (this.caret > 0) {
+          this.text =
+            this.text.slice(0, this.caret - 1) + this.text.slice(this.caret);
+          this.caret -= 1;
+          this.notifySurrounding(now);
+        }
+        return false;
+      }
+      if (keyData.key.length === 1) {
+        this.text =
+          this.text.slice(0, this.caret) +
+          keyData.key +
+          this.text.slice(this.caret);
+        this.caret += keyData.key.length;
+        this.notifySurrounding(now);
+      }
     }
     return false;
   }
@@ -252,6 +280,55 @@ void test("Smart cursor editing via onSurroundingTextChanged when clicking into 
   field.clickAt(8, 500);
   field.typeString("f", 600);
   assert.equal(field.text, "xin chào ban");
+});
+
+void test("Left/Right arrow keys on ChromeOS ('Left'/'Right') update previous word instead of current word", () => {
+  const ctrl = new ChromeOsImeController(engine, { style: InputStyle.TELEX });
+
+  // 1. Standard ChromeOS text field emitting onSurroundingTextChanged with ChromeOS 'Left'/'Right' keys
+  const field = new SimulatedTextField(ctrl);
+  field.typeString("chao ban", 10);
+  for (let i = 0; i < 4; i++) {
+    field.sendKey(
+      { type: "keydown", key: "Left", code: "ArrowLeft" },
+      30 + i
+    );
+  }
+  field.typeString("f", 40);
+  assert.equal(field.text, "chào ban");
+
+  for (let i = 0; i < 4; i++) {
+    field.sendKey(
+      { type: "keydown", key: "Right", code: "ArrowRight" },
+      50 + i
+    );
+  }
+  field.typeString("f", 60);
+  assert.equal(field.text, "chào bàn");
+
+  // 2. Long sentence exceeding maxBufferSize (16 chars) still updates full earlier word via surroundingInfo
+  const longField = new SimulatedTextField(ctrl);
+  longField.typeString("chao tat ca cac ban", 100);
+  for (let i = 0; i < 15; i++) {
+    longField.sendKey(
+      { type: "keydown", key: "Left", code: "ArrowLeft" },
+      130 + i
+    );
+  }
+  longField.typeString("f", 160);
+  assert.equal(longField.text, "chào tat ca cac ban");
+
+  // 3. Canvas / non-surrounding-text apps (no onSurroundingTextChanged) still track Left/Right in Wasm buffer
+  const canvasField = new SimulatedTextField(ctrl, "", 0, false);
+  canvasField.typeString("chao ban", 200);
+  for (let i = 0; i < 4; i++) {
+    canvasField.sendKey(
+      { type: "keydown", key: "Left", code: "ArrowLeft" },
+      220 + i
+    );
+  }
+  canvasField.typeString("f", 230);
+  assert.equal(canvasField.text, "chào ban");
 });
 
 void test("Password fields bypass IME completely", () => {

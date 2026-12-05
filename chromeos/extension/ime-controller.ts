@@ -96,10 +96,40 @@ export const DEFAULT_SETTINGS: Readonly<ImeSettings> = Object.freeze({
 
 // Unicode navigation/control code units matching `okeytre::UnicodeKey` in
 // `OKeyTre/ime/core/input-method-buffer.h`.
+// Includes both W3C `KeyboardEvent.key` names ("ArrowLeft", "Escape") and
+// ChromeOS `input_method_engine.cc` (`GetKeyFromEvent`) names ("Left", "Esc",
+// "Prior", "Next") sent to `chrome.input.ime.onKeyEvent`.
 const SPECIAL_KEY_MAP: Readonly<Record<string, string>> = Object.freeze({
   Backspace: "\u007F",
   Tab: "\u0009",
   Enter: "\u000D",
+  Escape: "\u001B",
+  Esc: "\u001B",
+  ArrowUp: "\uF700",
+  Up: "\uF700",
+  ArrowDown: "\uF701",
+  Down: "\uF701",
+  ArrowLeft: "\uF702",
+  Left: "\uF702",
+  ArrowRight: "\uF703",
+  Right: "\uF703",
+  Delete: "\uF728",
+  Del: "\uF728",
+  Home: "\uF729",
+  End: "\uF72B",
+  PageUp: "\uF72C",
+  Prior: "\uF72C",
+  PageDown: "\uF72D",
+  Next: "\uF72D",
+});
+
+// Physical `KeyboardEvent.code` fallback for navigation/editing keys in case a
+// ChromeOS layout or key-remapping layer reports a non-standard `keyData.key`.
+const SPECIAL_CODE_MAP: Readonly<Record<string, string>> = Object.freeze({
+  Backspace: "\u007F",
+  Tab: "\u0009",
+  Enter: "\u000D",
+  NumpadEnter: "\u000D",
   Escape: "\u001B",
   ArrowUp: "\uF700",
   ArrowDown: "\uF701",
@@ -337,8 +367,8 @@ export function mapKeyDataToEngineInput(
   if (!keyData || keyData.type !== "keydown") {
     return null;
   }
-  const { key, ctrlKey, altKey, shiftKey, metaKey } = keyData;
-  if (!key || MODIFIER_KEYS.has(key)) {
+  const { key, code, ctrlKey, altKey, shiftKey, metaKey } = keyData;
+  if (MODIFIER_KEYS.has(key)) {
     return null;
   }
 
@@ -348,14 +378,19 @@ export function mapKeyDataToEngineInput(
   if (altKey) modifiers |= OKTMod.OPTION;
   if (metaKey) modifiers |= OKTMod.COMMAND;
 
-  const special = SPECIAL_KEY_MAP[key];
-  if (special !== undefined) {
-    return { input: special, modifiers };
+  const specialByKey = key ? SPECIAL_KEY_MAP[key] : undefined;
+  if (specialByKey !== undefined) {
+    return { input: specialByKey, modifiers };
   }
 
   // Printable character (single code point / UTF-16 sequence such as 'a', 'A', ' ', ',')
-  if (key.length === 1 || Array.from(key).length === 1) {
+  if (key && (key.length === 1 || Array.from(key).length === 1)) {
     return { input: key, modifiers };
+  }
+
+  const specialByCode = code ? SPECIAL_CODE_MAP[code] : undefined;
+  if (specialByCode !== undefined) {
+    return { input: specialByCode, modifiers };
   }
 
   return null;
@@ -370,7 +405,7 @@ export class ChromeOsImeController {
   private readonly session: OKeyTreSession;
   private surroundingInfo: SurroundingTextSnapshot | null = null;
   private contextType = "text";
-  private lastKeyDownAt = 0;
+  private unackedCursorDelta = 0;
 
   constructor(
     engine: OKeyTreWasmEngine,
@@ -453,6 +488,7 @@ export class ChromeOsImeController {
   onFocus(context?: ImeInputContext | null): void {
     this.contextType = context?.type || "text";
     this.surroundingInfo = null;
+    this.unackedCursorDelta = 0;
     this.dualShift.reset();
     this.dualControl.reset();
     this.session.reset();
@@ -461,22 +497,25 @@ export class ChromeOsImeController {
   onBlur(): void {
     this.contextType = "none";
     this.surroundingInfo = null;
+    this.unackedCursorDelta = 0;
     this.dualShift.reset();
     this.dualControl.reset();
     this.session.reset();
   }
 
   onReset(): void {
+    this.unackedCursorDelta = 0;
     this.dualShift.reset();
     this.session.reset();
   }
 
   onSurroundingTextChanged(
     surroundingInfo: SurroundingTextSnapshot | null | undefined,
-    now: number = Date.now()
+    _now?: number
   ): void {
     const prev = this.surroundingInfo;
     this.surroundingInfo = surroundingInfo ?? null;
+    this.unackedCursorDelta = 0;
 
     if (!surroundingInfo) return;
     if (
@@ -488,13 +527,13 @@ export class ChromeOsImeController {
       return;
     }
 
-    // Detect mouse-click / touch caret repositioning inside the same field
-    // when the text did not change and no keystroke occurred recently.
+    // Any caret movement without a text change (arrow navigation, mouse click,
+    // touchpad tap, word jump) resets the session so the next keystroke seeds
+    // the full untrimmed word at the new caret from `surroundingInfo`.
     if (
       prev &&
       prev.text === surroundingInfo.text &&
-      prev.focus !== surroundingInfo.focus &&
-      now - this.lastKeyDownAt > 80
+      prev.focus !== surroundingInfo.focus
     ) {
       this.session.reset();
     }
@@ -518,7 +557,7 @@ export class ChromeOsImeController {
    */
   processKeyEvent(
     keyData: ImeKeyEventData | null | undefined,
-    now: number = Date.now()
+    _now?: number
   ): KeyEventOutcome {
     if (!keyData) {
       return { handled: false };
@@ -546,9 +585,9 @@ export class ChromeOsImeController {
     if (keyData.type !== "keydown") {
       return { handled: false };
     }
-    this.lastKeyDownAt = now;
 
     if (!this.isActive) {
+      this.unackedCursorDelta = 0;
       this.session.reset();
       return { handled: false };
     }
@@ -559,6 +598,11 @@ export class ChromeOsImeController {
     }
 
     const disrupting = OKTMod.CONTROL | OKTMod.OPTION | OKTMod.COMMAND;
+    if (mapped.modifiers === OKTMod.NONE && mapped.input === "") {
+      this.unackedCursorDelta -= 1;
+    } else if (mapped.modifiers === OKTMod.NONE && mapped.input === "") {
+      this.unackedCursorDelta += 1;
+    }
     if (
       (mapped.modifiers & disrupting) === 0 &&
       !shouldSkipCaretSeedForInput(mapped.input, mapped.modifiers)
@@ -576,14 +620,21 @@ export class ChromeOsImeController {
 
   private updateLocalSurroundingMirror(edit: ImeEditAction): void {
     if (!this.surroundingInfo || typeof this.surroundingInfo.text !== "string") {
+      this.unackedCursorDelta = 0;
       return;
     }
     const { text, focus, anchor } = this.surroundingInfo;
     if (typeof focus !== "number" || (typeof anchor === "number" && anchor !== focus)) {
+      this.unackedCursorDelta = 0;
       return;
     }
-    const delStart = Math.max(0, focus - edit.backspaceCount);
-    const nextText = text.slice(0, delStart) + edit.text + text.slice(focus);
+    const effectiveFocus = Math.max(
+      0,
+      Math.min(text.length, focus + this.unackedCursorDelta)
+    );
+    this.unackedCursorDelta = 0;
+    const delStart = Math.max(0, effectiveFocus - edit.backspaceCount);
+    const nextText = text.slice(0, delStart) + edit.text + text.slice(effectiveFocus);
     const nextFocus = delStart + edit.text.length;
     this.surroundingInfo = {
       ...this.surroundingInfo,
