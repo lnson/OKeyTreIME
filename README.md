@@ -6,7 +6,7 @@
 
 ## Tiếng Việt
 
-**ÔKêyTre** ra đời nhằm cải thiện trải nghiệm gõ tiếng Việt trên **macOS** và **Windows**. Các tính năng chính bao gồm:
+**ÔKêyTre** ra đời nhằm cải thiện trải nghiệm gõ tiếng Việt trên **macOS**, **Windows** và **ChromeOS (Chromebook)**. Các tính năng chính bao gồm:
 
 ### 1. Kiểu gõ & Gõ xen kẽ tiếng Anh
 - **Hỗ trợ nhiều kiểu gõ**, gồm có **Telex**, **VNI** và **VIQR**.
@@ -28,6 +28,7 @@ Có thể bật/tắt riêng từng quy tắc trong mục **Bỏ dấu & Chính 
 ### 3. Tích hợp hệ thống
 - **macOS**: Tích hợp nguyên bản dưới dạng bộ gõ hệ thống (`InputMethodKit` — biểu tượng **`ÔKT`** trên thanh menu nguồn đầu vào, cài đặt qua trình cài đặt `.pkg` vào `/Library/Input Methods/OKeyTre.app`), hoạt động ngay mà không cần cấp quyền Trợ năng (Accessibility). Hỗ trợ tuỳ chọn **Tích hợp sâu** (cấp quyền Trợ năng khi người dùng chủ động bật) để gõ không gạch chân toàn hệ thống và hỗ trợ trọn vẹn phím mũi tên / chỉnh sửa dòng lệnh trong ứng dụng Terminal.
 - **Windows**: Ứng dụng Win32 C++23 thuần (không phụ thuộc .NET runtime), chạy gọn trên khay hệ thống với giao diện Fluent hỗ trợ chế độ Sáng/Tối, tự động phát hiện bố cục bàn phím hệ thống, đọc văn bản quanh con trỏ qua UI Automation và tự kiểm tra cập nhật.
+- **ChromeOS (Chromebook)**: Tiện ích mở rộng bộ gõ hệ thống Manifest V3 (`chrome.input.ime`) chạy trực tiếp nhân C++23 biên dịch sang WebAssembly (`.wasm`), hỗ trợ menu chuyển kiểu gõ trên thanh kệ ChromeOS, đọc văn bản quanh con trỏ qua `onSurroundingTextChanged` và trang Cài đặt song ngữ Sáng/Tối.
 
 ### 4. Cài đặt
 - **macOS (Homebrew)**:
@@ -48,7 +49,7 @@ Bản quyền (C) 2026 `lnson`. Phân phối theo giấy phép [GNU General Publ
 
 ## English
 
-**ÔKêyTre** is an Input Method Engine (IME) designed to make Vietnamese typing on **macOS** and **Windows** fast, accurate, and effortless. Key features include:
+**ÔKêyTre** is an Input Method Engine (IME) designed to make Vietnamese typing on **macOS**, **Windows**, and **ChromeOS (Chromebook)** fast, accurate, and effortless. Key features include:
 
 ### 1. Input Methods & Seamless English Typing
 - **Multiple input styles**, including **Telex**, **VNI**, and **VIQR**.
@@ -70,6 +71,7 @@ Each rule can be toggled individually under **Tones & Spelling**:
 ### 3. System Integration
 - **macOS**: Native `InputMethodKit` (`IMKServer`) input source (**`ÔKT`** in the macOS Input Menu, installed via `.pkg` into `/Library/Input Methods/OKeyTre.app`) that works out of the box without Accessibility permissions, plus opt-in **Deep Integration** for underline-free typing across macOS and full arrow-key / command-line editing in Terminal.
 - **Windows**: Native pure C++23 Win32 desktop application (zero .NET runtime dependency) with a system tray icon, Fluent Light/Dark Settings & Feature Showcase windows, Windows UI Automation caret reader, keyboard layout detection, and background update checks.
+- **ChromeOS (Chromebook)**: System-level Manifest V3 input method extension (`chrome.input.ime`) running the portable C++23 engine compiled to standalone WebAssembly (`.wasm`), with ChromeOS shelf IME menu integration, `onSurroundingTextChanged` cursor word seeding, and a bilingual Light/Dark Options UI.
 
 ### 4. Installation
 - **macOS (Homebrew)**:
@@ -105,6 +107,19 @@ Each rule can be toggled individually under **Tones & Spelling**:
   ```powershell
   bazel test //OKeyTre/ime/core/... //imec/... //invc/... //l10nc/... //windows/...
   bazel build --config=release --features=static_link_msvcrt //:OKeyTreWindows
+  ```
+- **ChromeOS (Chromebook)**:
+  ```zsh
+  ./scripts/build-chromeos.sh
+  ```
+  Or to bump the version, validate, and publish to the Chrome Web Store & GitHub Releases (`chromeos-v<version>`):
+  ```zsh
+  ./scripts/release-chromeos.sh 0.1.0 --publish-all
+  ```
+  Or directly via Bazel (`bazel-bin/chromeos/OKeyTre-ChromeOS.zip`):
+  ```zsh
+  bazel test -c opt //chromeos:ime-controller_test
+  bazel build -c opt //:OKeyTreChromeOS
   ```
 
 ### 6. License

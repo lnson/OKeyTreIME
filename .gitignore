@@ -6,6 +6,7 @@
 
 # Local Signing / Environment Overrides
 Local.xcconfig
+.cws.env
 
 # Xcode
 build/
@@ -30,6 +31,9 @@ xcuserdata/
 # Bazel
 bazel-*
 MODULE.bazel.lock
+
+# TypeScript local build output
+chromeos/dist/
 
 # Swift Package Manager
 .build/
