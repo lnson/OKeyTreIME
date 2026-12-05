@@ -10,7 +10,9 @@ import { fileURLToPath } from "node:url";
 import {
   ChromeOsImeController,
   InputStyle,
+  normalizeInputStyle,
   type ImeKeyEventData,
+  type InputStyleValue,
 } from "./extension/ime-controller.js";
 import { OKeyTreWasmEngine } from "./extension/wasm-engine.js";
 
@@ -214,62 +216,17 @@ void test("Dual-Shift restores current/just-ended word to raw English", () => {
   assert.equal(field.text, "roof ");
 });
 
-void test("Dual-Control toggles Vietnamese input Off and back On (ignoring Ctrl+C)", () => {
-  const ctrl = new ChromeOsImeController(engine, { style: InputStyle.VNI });
+void test("Only active Vietnamese styles (Telex/VNI/VIQR) exist; legacy 'off' sanitizes to Telex", () => {
+  assert.deepEqual(Object.values(InputStyle), ["telex", "vni", "viqr"]);
+  assert.equal(normalizeInputStyle("off"), InputStyle.TELEX);
+  assert.equal(normalizeInputStyle("vni"), InputStyle.VNI);
+
+  const ctrl = new ChromeOsImeController(engine, {
+    style: "off" as unknown as InputStyleValue,
+  });
+  assert.equal(ctrl.settings.style, InputStyle.TELEX);
   const field = new SimulatedTextField(ctrl);
-
-  // Ctrl+C followed by Right Ctrl should NOT toggle
-  field.sendKey({
-    type: "keydown",
-    key: "Control",
-    code: "ControlLeft",
-    ctrlKey: true,
-  });
-  field.sendKey({ type: "keydown", key: "c", code: "KeyC", ctrlKey: true });
-  field.sendKey({
-    type: "keydown",
-    key: "Control",
-    code: "ControlRight",
-    ctrlKey: true,
-  });
-  field.sendKey({ type: "keyup", key: "Control", code: "ControlLeft" });
-  field.sendKey({ type: "keyup", key: "Control", code: "ControlRight" });
-  assert.equal(ctrl.settings.style, InputStyle.VNI);
-
-  // Clean Left Ctrl + Right Ctrl chord toggles Off
-  field.sendKey({
-    type: "keydown",
-    key: "Control",
-    code: "ControlLeft",
-    ctrlKey: true,
-  });
-  field.sendKey({
-    type: "keydown",
-    key: "Control",
-    code: "ControlRight",
-    ctrlKey: true,
-  });
-  field.sendKey({ type: "keyup", key: "Control", code: "ControlLeft" });
-  field.sendKey({ type: "keyup", key: "Control", code: "ControlRight" });
-  assert.equal(ctrl.settings.style, InputStyle.OFF);
-  assert.equal(field.typeString("Vie65t "), "Vie65t ");
-
-  // Second clean chord restores VNI
-  field.sendKey({
-    type: "keydown",
-    key: "Control",
-    code: "ControlLeft",
-    ctrlKey: true,
-  });
-  field.sendKey({
-    type: "keydown",
-    key: "Control",
-    code: "ControlRight",
-    ctrlKey: true,
-  });
-  field.sendKey({ type: "keyup", key: "Control", code: "ControlLeft" });
-  field.sendKey({ type: "keyup", key: "Control", code: "ControlRight" });
-  assert.equal(ctrl.settings.style, InputStyle.VNI);
+  assert.equal(field.typeString("vieejt "), "việt ");
 });
 
 void test("Smart cursor editing via onSurroundingTextChanged when clicking into existing word", () => {
@@ -515,6 +472,9 @@ void test("Chrome i18n _locales catalogs and manifest placeholders are valid", a
     assert.ok(key && en[key]?.message, `Missing en message for ${key}`);
     assert.ok(key && vi[key]?.message, `Missing vi message for ${key}`);
   }
+
+  // Verify Options UI only exposes Telex, VNI, and VIQR (no Off radio on ChromeOS)
+  assert.equal(/value="off"/.test(htmlRaw), false);
 
   // Verify every data-i18n* attribute in options.html exists in _locales
   for (const match of htmlRaw.matchAll(

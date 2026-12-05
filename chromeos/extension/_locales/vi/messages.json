@@ -23,10 +23,6 @@
     "message": "Bộ gõ tiếng Việt (Telex, VNI, VIQR) phát triển bởi ÔKêyTre",
     "description": "Input method description in ChromeOS settings."
   },
-  "menuOff": {
-    "message": "Tắt (Tiếng Anh)",
-    "description": "ChromeOS IME shelf menu item to disable Vietnamese input."
-  },
   "menuAutoRestore": {
     "message": "Tự động khôi phục từ tiếng Anh",
     "description": "ChromeOS IME shelf menu checkbox for English auto-restore."
@@ -51,12 +47,8 @@
     "message": "Kiểu gõ",
     "description": "Heading for input style selection card."
   },
-  "styleOff": {
-    "message": "Tắt",
-    "description": "Label for Off radio pill."
-  },
   "shortcutHint": {
-    "message": "Mẹo: Nhấn đồng thời **Ctrl Trái + Ctrl Phải** để bật/tắt nhanh, hoặc **Shift Trái + Shift Phải** để khôi phục từ vừa gõ.",
+    "message": "Mẹo: Nhấn **Ctrl + Space** để chuyển giữa tiếng Anh và OKeyTre, hoặc **Shift Trái + Shift Phải** để khôi phục từ vừa gõ.",
     "description": "Shortcut hint below input style pills."
   },
   "sectionTonesSpelling": {

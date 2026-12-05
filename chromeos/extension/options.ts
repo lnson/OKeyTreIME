@@ -10,8 +10,8 @@ import {
 import {
   ChromeOsImeController,
   DEFAULT_SETTINGS,
-  InputStyle,
   isInputStyle,
+  normalizeInputStyle,
   type ImeSettings,
   type UiLanguage,
 } from "./ime-controller.js";
@@ -56,7 +56,11 @@ async function readSettings(): Promise<ImeSettings> {
   if (hasChromeStorage()) {
     const res = await chrome.storage.local.get(STORAGE_KEY);
     const stored = res[STORAGE_KEY] as Partial<ImeSettings> | undefined;
-    return { ...defaultWithLocale, ...(stored ?? {}) };
+    return {
+      ...defaultWithLocale,
+      ...(stored ?? {}),
+      style: normalizeInputStyle(stored?.style ?? defaultWithLocale.style),
+    };
   }
   return defaultWithLocale;
 }
@@ -188,10 +192,6 @@ function setupSandbox(engine: OKeyTreWasmEngine, settings: ImeSettings): void {
         textarea.value = nextVal;
         textarea.setSelectionRange(nextCaret, nextCaret);
         syncSurrounding();
-      } else {
-        // Style toggled via Left Ctrl + Right Ctrl
-        void renderSettings(ctrl.settings);
-        void writeSettings(ctrl.settings);
       }
     }
   };
@@ -218,11 +218,7 @@ async function init(): Promise<void> {
     .forEach((radio) => {
       radio.addEventListener("change", () => {
         if (radio.checked && isInputStyle(radio.value)) {
-          const patch: Partial<ImeSettings> = { style: radio.value };
-          if (radio.value !== InputStyle.OFF) {
-            patch.lastActiveStyle = radio.value;
-          }
-          void writeSettings(patch);
+          void writeSettings({ style: radio.value });
         }
       });
     });
@@ -249,6 +245,7 @@ async function init(): Promise<void> {
           ...DEFAULT_SETTINGS,
           uiLang: detectBrowserUiLang(),
           ...updated,
+          style: normalizeInputStyle(updated.style ?? DEFAULT_SETTINGS.style),
         };
         void renderSettings(currentSettings);
         if (sandboxController) {

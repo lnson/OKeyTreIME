@@ -15,16 +15,13 @@ export const InputStyle = Object.freeze({
   TELEX: "telex",
   VNI: "vni",
   VIQR: "viqr",
-  OFF: "off",
 } as const);
 
 export type InputStyleValue = (typeof InputStyle)[keyof typeof InputStyle];
-export type ActiveInputStyle = Exclude<InputStyleValue, typeof InputStyle.OFF>;
 export type UiLanguage = "vi" | "en";
 
 export interface ImeSettings {
   style: InputStyleValue;
-  lastActiveStyle: ActiveInputStyle;
   modernTone: boolean;
   restoreInvalidWords: boolean;
   uoHorn: boolean;
@@ -73,18 +70,20 @@ export type KeyEventOutcome =
 
 export type SettingsChangedCallback = (settings: ImeSettings) => void;
 
-export function isInputStyle(value: string): value is InputStyleValue {
+export function isInputStyle(value: unknown): value is InputStyleValue {
   return (
     value === InputStyle.TELEX ||
     value === InputStyle.VNI ||
-    value === InputStyle.VIQR ||
-    value === InputStyle.OFF
+    value === InputStyle.VIQR
   );
+}
+
+export function normalizeInputStyle(value: unknown): InputStyleValue {
+  return isInputStyle(value) ? value : InputStyle.TELEX;
 }
 
 export const DEFAULT_SETTINGS: Readonly<ImeSettings> = Object.freeze({
   style: InputStyle.TELEX,
-  lastActiveStyle: InputStyle.TELEX,
   modernTone: false,
   restoreInvalidWords: true,
   uoHorn: true,
@@ -161,7 +160,6 @@ function styleToC(style: InputStyleValue): OKTStyleValue {
     case InputStyle.VIQR:
       return OKTStyle.VIQR;
     case InputStyle.TELEX:
-    case InputStyle.OFF:
       return OKTStyle.TELEX;
   }
 }
@@ -340,60 +338,6 @@ export class DualShiftDetector {
   }
 }
 
-// Mirrors `okeytre::win::DualControlDetector`: triggers once per clean
-// Left Ctrl + Right Ctrl chord to toggle Vietnamese input On/Off.
-export class DualControlDetector {
-  private leftPressed = false;
-  private rightPressed = false;
-  private disrupted = false;
-  private triggeredForChord = false;
-
-  reset(): void {
-    this.leftPressed = false;
-    this.rightPressed = false;
-    this.disrupted = false;
-    this.triggeredForChord = false;
-  }
-
-  onKeyEvent(keyData: ImeKeyEventData): boolean {
-    const { code, key, type, shiftKey, altKey, metaKey } = keyData;
-    const isDown = type === "keydown";
-
-    if (code !== "ControlLeft" && code !== "ControlRight") {
-      if ((this.leftPressed || this.rightPressed) && isDown) {
-        this.disrupted = true;
-      }
-      return false;
-    }
-
-    if (shiftKey || altKey || metaKey) {
-      this.disrupted = true;
-    }
-
-    if (code === "ControlLeft") this.leftPressed = isDown;
-    if (code === "ControlRight") this.rightPressed = isDown;
-
-    if (!this.leftPressed && !this.rightPressed) {
-      this.disrupted = false;
-      this.triggeredForChord = false;
-      return false;
-    }
-
-    if (
-      isDown &&
-      this.leftPressed &&
-      this.rightPressed &&
-      !this.disrupted &&
-      !this.triggeredForChord &&
-      (key === "Control" || code.startsWith("Control"))
-    ) {
-      this.triggeredForChord = true;
-      return true;
-    }
-    return false;
-  }
-}
-
 export function mapKeyDataToEngineInput(
   keyData: ImeKeyEventData | null | undefined
 ): MappedEngineInput | null {
@@ -434,7 +378,6 @@ export class ChromeOsImeController {
   settings: ImeSettings;
   private readonly onSettingsChanged: SettingsChangedCallback | null;
   private readonly dualShift = new DualShiftDetector();
-  private readonly dualControl = new DualControlDetector();
   private readonly session: OKeyTreSession;
   private surroundingInfo: SurroundingTextSnapshot | null = null;
   private contextType = "text";
@@ -447,13 +390,11 @@ export class ChromeOsImeController {
     onSettingsChanged: SettingsChangedCallback | null = null
   ) {
     this.engine = engine;
-    this.settings = { ...DEFAULT_SETTINGS, ...initialSettings };
-    if (
-      this.settings.style !== InputStyle.OFF &&
-      initialSettings.lastActiveStyle === undefined
-    ) {
-      this.settings.lastActiveStyle = this.settings.style;
-    }
+    this.settings = {
+      ...DEFAULT_SETTINGS,
+      ...initialSettings,
+      style: normalizeInputStyle(initialSettings.style ?? DEFAULT_SETTINGS.style),
+    };
     this.onSettingsChanged = onSettingsChanged;
 
     this.session = engine.createBuffer({
@@ -468,31 +409,21 @@ export class ChromeOsImeController {
   }
 
   get isActive(): boolean {
-    return (
-      this.settings.style !== InputStyle.OFF &&
-      this.contextType !== "password" &&
-      this.contextType !== "none"
-    );
+    return this.contextType !== "password" && this.contextType !== "none";
   }
 
   applySettings(patch: Partial<ImeSettings>, emit = true): void {
-    const next: ImeSettings = { ...this.settings, ...patch };
-    if (
-      next.style !== InputStyle.OFF &&
-      next.style !== this.settings.lastActiveStyle
-    ) {
-      next.lastActiveStyle = next.style;
-    }
+    const nextStyle =
+      patch.style !== undefined
+        ? normalizeInputStyle(patch.style)
+        : this.settings.style;
+    const next: ImeSettings = { ...this.settings, ...patch, style: nextStyle };
 
     const styleChanged = next.style !== this.settings.style;
     this.settings = next;
 
     if (styleChanged) {
-      if (next.style === InputStyle.OFF) {
-        this.session.reset();
-      } else {
-        this.session.setStyle(styleToC(next.style));
-      }
+      this.session.setStyle(styleToC(next.style));
     }
     this.session.setModernTone(Boolean(next.modernTone));
     this.session.setUoHorn(Boolean(next.uoHorn));
@@ -510,22 +441,12 @@ export class ChromeOsImeController {
     }
   }
 
-  toggleVietnameseEnabled(): void {
-    if (this.settings.style === InputStyle.OFF) {
-      const target: ActiveInputStyle = this.settings.lastActiveStyle || InputStyle.TELEX;
-      this.applySettings({ style: target }, true);
-    } else {
-      this.applySettings({ style: InputStyle.OFF }, true);
-    }
-  }
-
   onFocus(context?: ImeInputContext | null): void {
     this.contextType = context?.type || "text";
     this.surroundingInfo = null;
     this.unackedCursorDelta = 0;
     this.pendingAutocompleteKey = false;
     this.dualShift.reset();
-    this.dualControl.reset();
     this.session.reset();
   }
 
@@ -535,7 +456,6 @@ export class ChromeOsImeController {
     this.unackedCursorDelta = 0;
     this.pendingAutocompleteKey = false;
     this.dualShift.reset();
-    this.dualControl.reset();
     this.session.reset();
   }
 
@@ -631,13 +551,7 @@ export class ChromeOsImeController {
       return { handled: false };
     }
 
-    // 1. Check Left Ctrl + Right Ctrl toggle (works even while style === 'off')
-    if (this.dualControl.onKeyEvent(keyData)) {
-      this.toggleVietnameseEnabled();
-      return { handled: true };
-    }
-
-    // 2. Check Left Shift + Right Shift ad-hoc word restoration
+    // Check Left Shift + Right Shift ad-hoc word restoration
     if (this.dualShift.onKeyEvent(keyData)) {
       if (!this.isActive) {
         return { handled: false };

@@ -11,6 +11,7 @@ import {
   ChromeOsImeController,
   DEFAULT_SETTINGS,
   InputStyle,
+  normalizeInputStyle,
   type ImeSettings,
 } from "./ime-controller.js";
 import { OKeyTreWasmEngine, type ImeEditAction } from "./wasm-engine.js";
@@ -33,7 +34,11 @@ async function loadStoredSettings(): Promise<ImeSettings> {
   try {
     const data = await chrome.storage.local.get(STORAGE_KEY);
     const stored = data[STORAGE_KEY] as Partial<ImeSettings> | undefined;
-    return { ...defaultWithLocale, ...(stored ?? {}) };
+    return {
+      ...defaultWithLocale,
+      ...(stored ?? {}),
+      style: normalizeInputStyle(stored?.style ?? defaultWithLocale.style),
+    };
   } catch {
     return defaultWithLocale;
   }
@@ -77,14 +82,6 @@ function buildMenuItems(
       visible: true,
     },
     {
-      id: "style_off",
-      label: translateMessage("menuOff", catalog),
-      style: "radio",
-      checked: settings.style === InputStyle.OFF,
-      enabled: true,
-      visible: true,
-    },
-    {
       id: "sep_1",
       label: "",
       style: "separator",
@@ -121,11 +118,8 @@ function buildMenuItems(
 async function refreshBadgeAndMenu(settings: ImeSettings): Promise<void> {
   const chromeGlobal = chrome as Partial<typeof chrome>;
   if (chromeGlobal.action) {
-    const isOff = settings.style === InputStyle.OFF;
-    void chrome.action.setBadgeText({ text: isOff ? "OFF" : "VI" });
-    void chrome.action.setBadgeBackgroundColor({
-      color: isOff ? "#6b7280" : "#134b3f",
-    });
+    void chrome.action.setBadgeText({ text: "VI" });
+    void chrome.action.setBadgeBackgroundColor({ color: "#134b3f" });
   }
   if (chromeGlobal.input?.ime && activeEngineId) {
     const lang = settings.uiLang === "en" ? "en" : "vi";
@@ -313,9 +307,6 @@ if (chromeGlobal.input?.ime) {
           break;
         case "style_viqr":
           ctrl.applySettings({ style: InputStyle.VIQR }, true);
-          break;
-        case "style_off":
-          ctrl.applySettings({ style: InputStyle.OFF }, true);
           break;
         case "toggle_restore_invalid":
           ctrl.applySettings(

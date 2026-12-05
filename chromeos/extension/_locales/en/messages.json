@@ -23,10 +23,6 @@
     "message": "Vietnamese input method (Telex, VNI, VIQR) powered by ÔKêyTre",
     "description": "Input method description in ChromeOS settings."
   },
-  "menuOff": {
-    "message": "Off (English)",
-    "description": "ChromeOS IME shelf menu item to disable Vietnamese input."
-  },
   "menuAutoRestore": {
     "message": "Auto-restore English words",
     "description": "ChromeOS IME shelf menu checkbox for English auto-restore."
@@ -51,12 +47,8 @@
     "message": "Input Method",
     "description": "Heading for input style selection card."
   },
-  "styleOff": {
-    "message": "Off",
-    "description": "Label for Off radio pill."
-  },
   "shortcutHint": {
-    "message": "Tip: Press **Left Ctrl + Right Ctrl** simultaneously to toggle On/Off, or **Left Shift + Right Shift** to restore the last typed word.",
+    "message": "Tip: Press **Ctrl + Space** to switch between English and OKeyTre, or **Left Shift + Right Shift** to restore the last typed word.",
     "description": "Shortcut hint below input style pills."
   },
   "sectionTonesSpelling": {
