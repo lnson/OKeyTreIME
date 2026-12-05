@@ -4,6 +4,7 @@
 import ApplicationServices
 import CoreFoundation
 import Foundation
+import os
 
 enum CaretTextReader {
     struct SurroundingText {
@@ -12,17 +13,24 @@ enum CaretTextReader {
     }
 
     /// Per-element messaging timeout (50ms) so slow web renderers never stall the `CGEventTap`.
-    private static let messagingTimeoutSeconds: Float = 0.05
+    nonisolated static let messagingTimeoutSeconds: Float = 0.05
 
     /// Shared system-wide accessibility element with a short global messaging timeout for this process.
-    private static let systemWide: AXUIElement = {
+    private nonisolated static let systemWide: AXUIElement = {
         let element = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(element, messagingTimeoutSeconds)
         return element
     }()
 
     /// Tracks PIDs for which we have already enabled `AXManualAccessibility` / `AXEnhancedUserInterface`.
-    private static var enhancedPids = Set<pid_t>()
+    private nonisolated static let enhancedPidsLock = OSAllocatedUnfairLock(initialState: Set<pid_t>())
+
+    /// Serial background queue so enabling `AXManualAccessibility` / `AXEnhancedUserInterface` on
+    /// app switches never blocks `OKeyTre`'s main thread while the target app awaits `IMKServer` IPC.
+    private nonisolated static let enhancementQueue = DispatchQueue(
+        label: "com.okeytre.OKeyTre.ax-enhance",
+        qos: .utility
+    )
 
     private static func attribute(_ attr: String, of element: AXUIElement) -> CFTypeRef? {
         var ref: CFTypeRef?
@@ -65,11 +73,12 @@ enum CaretTextReader {
 
     /// Enables `AXManualAccessibility` (for Electron apps like VS Code) and `AXEnhancedUserInterface`
     /// (for Chromium browsers and Apple iWork apps like Pages/Keynote/Numbers) once per process.
-    static func enableEnhancedUserInterface(for pid: pid_t) {
+    nonisolated static func enableEnhancedUserInterface(for pid: pid_t) {
         _ = systemWide
         guard pid > 0,
-              pid != ProcessInfo.processInfo.processIdentifier,
-              !enhancedPids.contains(pid) else { return }
+              pid != ProcessInfo.processInfo.processIdentifier else { return }
+        let alreadyEnhanced = enhancedPidsLock.withLock { $0.contains(pid) }
+        guard !alreadyEnhanced else { return }
 
         let appElement = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(appElement, messagingTimeoutSeconds)
@@ -77,16 +86,25 @@ enum CaretTextReader {
         let enhancedErr = AXUIElementSetAttributeValue(appElement, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
         if enhancedErr == .success || enhancedErr == .attributeUnsupported || enhancedErr == .illegalArgument ||
            manualErr == .success {
-            enhancedPids.insert(pid)
+            _ = enhancedPidsLock.withLock { $0.insert(pid) }
         }
     }
 
-    static func handleAppTerminated(pid: pid_t) {
-        enhancedPids.remove(pid)
+    nonisolated static func enableEnhancedUserInterfaceAsync(for pid: pid_t) {
+        guard pid > 0, pid != ProcessInfo.processInfo.processIdentifier else { return }
+        let alreadyEnhanced = enhancedPidsLock.withLock { $0.contains(pid) }
+        guard !alreadyEnhanced else { return }
+        enhancementQueue.async {
+            enableEnhancedUserInterface(for: pid)
+        }
     }
 
-    static func resetEnhancedPids() {
-        enhancedPids.removeAll()
+    nonisolated static func handleAppTerminated(pid: pid_t) {
+        _ = enhancedPidsLock.withLock { $0.remove(pid) }
+    }
+
+    nonisolated static func resetEnhancedPids() {
+        enhancedPidsLock.withLock { $0.removeAll() }
     }
 
     private static func supportsTextSelection(_ element: AXUIElement) -> Bool {
@@ -100,12 +118,16 @@ enum CaretTextReader {
     static func getFocusedElement() -> AXUIElement? {
         guard !ProcessInfo.isAutomatedEnvironment else { return nil }
         if let focused = elementAttribute(kAXFocusedUIElementAttribute as String, of: systemWide) {
-            var pid: pid_t = 0
-            if AXUIElementGetPid(focused, &pid) == .success, pid > 0, !enhancedPids.contains(pid),
-               !supportsTextSelection(focused) {
+            AXUIElementSetMessagingTimeout(focused, messagingTimeoutSeconds)
+            var rawPid: pid_t = 0
+            let gotPid = AXUIElementGetPid(focused, &rawPid) == .success && rawPid > 0
+            let resolvedPid = rawPid
+            let isEnhanced = gotPid && enhancedPidsLock.withLock { $0.contains(resolvedPid) }
+            if gotPid, !isEnhanced, !supportsTextSelection(focused) {
                 // Apps like Apple Pages return the raw canvas view until AXEnhancedUserInterface is enabled.
-                enableEnhancedUserInterface(for: pid)
-                let appElement = AXUIElementCreateApplication(pid)
+                enableEnhancedUserInterface(for: resolvedPid)
+                let appElement = AXUIElementCreateApplication(resolvedPid)
+                AXUIElementSetMessagingTimeout(appElement, messagingTimeoutSeconds)
                 return elementAttribute(kAXFocusedUIElementAttribute as String, of: appElement)
                     ?? elementAttribute(kAXFocusedUIElementAttribute as String, of: systemWide)
                     ?? focused
@@ -115,6 +137,7 @@ enum CaretTextReader {
 
         // Fallback: Query systemWide focused application, then query its focused element
         if let focusedApp = elementAttribute(kAXFocusedApplicationAttribute as String, of: systemWide) {
+            AXUIElementSetMessagingTimeout(focusedApp, messagingTimeoutSeconds)
             var pid: pid_t = 0
             if AXUIElementGetPid(focusedApp, &pid) == .success, pid > 0 {
                 enableEnhancedUserInterface(for: pid)

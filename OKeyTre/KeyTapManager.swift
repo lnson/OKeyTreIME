@@ -387,9 +387,9 @@ final class KeyTapManager: ObservableObject {
             self?.resetTypingState(includeCommand: true)
             InputSourceManager.shared.updateCurrentSource()
             guard self?.isTapModeEnabled == true,
-                  PermissionManager.shared.verifyPermissionNow() else { return }
+                  PermissionManager.shared.isAccessibilityGranted else { return }
             if let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication {
-                CaretTextReader.enableEnhancedUserInterface(for: app.processIdentifier)
+                CaretTextReader.enableEnhancedUserInterfaceAsync(for: app.processIdentifier)
             }
         }
         workspaceCenter.addObserver(
@@ -454,7 +454,7 @@ final class KeyTapManager: ObservableObject {
         }
 
         if let frontApp = NSWorkspace.shared.frontmostApplication {
-            CaretTextReader.enableEnhancedUserInterface(for: frontApp.processIdentifier)
+            CaretTextReader.enableEnhancedUserInterfaceAsync(for: frontApp.processIdentifier)
         }
         return true
     }

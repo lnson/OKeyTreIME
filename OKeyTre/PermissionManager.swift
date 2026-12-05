@@ -21,7 +21,15 @@ nonisolated struct CodeSigningIdentity: Equatable, Sendable {
         return teamIdentifier.isEmpty
     }
 
+    // A running process's Mach-O code signature and CDHash are immutable for its entire lifetime;
+    // caching once avoids repeating `SecKeyVerifySignature` / `SecTrustEvaluateIfNecessary` IPC.
+    private static let cachedCurrentIdentity: CodeSigningIdentity? = computeCurrentIdentity()
+
     static func current() -> CodeSigningIdentity? {
+        cachedCurrentIdentity
+    }
+
+    private static func computeCurrentIdentity() -> CodeSigningIdentity? {
         var selfCode: SecCode?
         guard SecCodeCopySelf([], &selfCode) == errSecSuccess,
               let selfCode else {
