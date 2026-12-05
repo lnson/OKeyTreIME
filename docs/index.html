@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-lang="vi">
+<html lang="vi" data-lang="vi" data-platform="macos">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -33,33 +33,33 @@
   <meta
     property="og:title"
     id="og-title"
-    content="Bộ gõ tiếng Việt ÔKêyTre (OKeyTre) cho macOS &amp; Windows"
+    content="Bộ gõ tiếng Việt ÔKêyTre (OKeyTre) cho macOS, Windows &amp; ChromeOS"
   />
   <meta
     property="og:description"
     id="og-description"
-    content="Bộ gõ tiếng Việt mã nguồn mở cho macOS và Windows 10/11. Hỗ trợ Telex, VNI, VIQR, bỏ dấu tự do, tự động khôi phục từ không phải tiếng Việt và sửa từ thông minh tại con trỏ."
+    content="Bộ gõ tiếng Việt mã nguồn mở cho macOS, Windows 10/11 và ChromeOS. Hỗ trợ Telex, VNI, VIQR, bỏ dấu tự do, khôi phục từ không phải tiếng Việt và sửa từ tại chỗ."
   />
-  <meta property="og:url" id="og-url" content="https://okeytre.com/ime/" />
-  <meta property="og:locale" id="og-locale" content="vi_VN" />
+  <meta property="og:url" content="https://okeytre.com/ime/" id="og-url" />
+  <meta property="og:locale" content="vi_VN" id="og-locale" />
   <meta property="og:locale:alternate" content="en_US" />
   <meta property="og:image" content="https://okeytre.com/ime/icon.png" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="512" />
   <meta property="og:image:height" content="512" />
-  <meta property="og:image:alt" content="ÔKêyTre — Bộ gõ tiếng Việt cho macOS &amp; Windows" />
+  <meta property="og:image:alt" content="ÔKêyTre — Bộ gõ tiếng Việt cho macOS, Windows &amp; ChromeOS" />
 
   <!-- Twitter / X Card -->
   <meta name="twitter:card" content="summary" />
   <meta
     name="twitter:title"
     id="twitter-title"
-    content="Bộ gõ tiếng Việt ÔKêyTre (OKeyTre) cho macOS &amp; Windows"
+    content="Bộ gõ tiếng Việt ÔKêyTre (OKeyTre) cho macOS, Windows &amp; ChromeOS"
   />
   <meta
     name="twitter:description"
     id="twitter-description"
-    content="Bộ gõ tiếng Việt mã nguồn mở cho macOS và Windows 10/11. Hỗ trợ Telex, VNI, VIQR, bỏ dấu tự do, tự động khôi phục từ không phải tiếng Việt và sửa từ thông minh tại con trỏ."
+    content="Bộ gõ tiếng Việt mã nguồn mở cho macOS, Windows 10/11 và ChromeOS. Hỗ trợ Telex, VNI, VIQR, bỏ dấu tự do, khôi phục phím gốc và sửa từ tại chỗ."
   />
   <meta name="twitter:image" content="https://okeytre.com/ime/icon.png" />
 
@@ -68,7 +68,7 @@
   <link rel="icon" type="image/png" sizes="512x512" href="icon.png" />
   <link rel="apple-touch-icon" sizes="192x192" href="favicon-192.png" />
 
-  <!-- Structured Data (WebSite + SoftwareApplication + FAQPage) -->
+  <!-- Structured Data (WebSite + SoftwareApplication) -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -116,44 +116,6 @@
           "Native system Input Source switching on macOS and ChromeOS (Control + Space) plus quick Left Ctrl + Right Ctrl toggle on Windows",
           "Smart word editing at cursor and across lines",
           "Configurable modern tone placement (oà, oé, uý) and spelling auto-correction"
-        ]
-      },
-      {
-        "@type": "FAQPage",
-        "@id": "https://okeytre.com/ime/#faq-schema",
-        "mainEntity": [
-          {
-            "@type": "Question",
-            "name": "ÔKêyTre hỗ trợ những hệ điều hành và thiết bị nào?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "ÔKêyTre hỗ trợ macOS Sonoma 14.0 trở lên (Apple Silicon M1–M4 và Intel), Windows 10 và Windows 11 (x64), cũng như ChromeOS (Chromebook) qua Chrome Web Store."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Làm sao để gõ xen kẽ từ tiếng Anh hoặc tắt nhanh bộ gõ khi đang dùng ÔKêyTre?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Mặc định ÔKêyTre tự động khôi phục các từ có tổ hợp âm không phải tiếng Việt (như user) về ký tự gốc ngay khi chuyển sang từ mới. Bạn cũng có thể nhấn đồng thời ⇧ Trái + ⇧ Phải (kể cả ngay sau dấu cách) để khôi phục thủ công, hoặc chuyển nguồn nhập bằng Control + Space (macOS/ChromeOS) hay nhấn Ctrl Trái + Ctrl Phải (Windows) để tắt/bật nhanh."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "ÔKêyTre khác gì so với bộ gõ tiếng Việt mặc định trên macOS và Windows?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "ÔKêyTre khắc phục tình trạng gạch chân (underline) gây nuốt chữ hoặc nhảy ký tự trên trình duyệt và IDE, đồng thời bổ sung tự động khôi phục từ không phải tiếng Việt, bỏ dấu tự do, sửa từ tại con trỏ, khôi phục nhanh bằng hai phím Shift và tuỳ chỉnh quy tắc đặt dấu."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "ÔKêyTre có an toàn và thu thập dữ liệu bàn phím không?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "ÔKêyTre hoàn toàn miễn phí, mã nguồn mở theo giấy phép GNU GPL-3.0, xử lý phím gõ 100% cục bộ trên máy tính của bạn và không thu thập hay gửi bất kỳ dữ liệu bàn phím nào ra ngoài."
-            }
-          }
         ]
       }
     ]
@@ -207,6 +169,13 @@
       display: none !important;
     }
     html[data-lang="en"] [lang="vi"] {
+      display: none !important;
+    }
+
+    /* Platform-specific shortcut visibility */
+    html[data-platform="macos"] [data-os]:not([data-os~="macos"]),
+    html[data-platform="windows"] [data-os]:not([data-os~="windows"]),
+    html[data-platform="chromeos"] [data-os]:not([data-os~="chromeos"]) {
       display: none !important;
     }
 
@@ -358,7 +327,8 @@
     }
 
     .hero-sub {
-      max-width: 640px;
+      max-width: 780px;
+      text-wrap: balance;
       margin: 0 auto 30px;
       font-size: 1.12rem;
       color: var(--ink-muted);
@@ -370,7 +340,6 @@
       justify-content: center;
       align-items: flex-start;
       gap: 12px;
-      margin-bottom: 18px;
     }
 
     .cta-col {
@@ -441,41 +410,31 @@
       color: var(--ink-muted);
     }
 
-    /* Keystroke Showcase Strip */
-    .showcase {
+    /* Features & Keystroke Demos */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .card {
       background: var(--bg-elevated);
       border: 1px solid var(--border);
       border-radius: var(--radius-lg);
-      padding: 20px;
+      padding: 22px 24px;
       box-shadow: var(--shadow-sm);
-      margin-bottom: 64px;
-      display: grid;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-      gap: 14px;
-    }
-
-    .demo-item {
-      grid-column: span 2;
-      padding: 14px 16px;
-      background: var(--bg);
-      border-radius: var(--radius-md);
-      border: 1px solid rgba(19, 75, 63, 0.09);
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
       gap: 10px;
     }
 
-    .demo-item.demo-wide {
-      grid-column: span 3;
-    }
-
-    .demo-label {
-      font-size: 0.76rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--bamboo);
+    .card-demo {
+      padding: 11px 14px;
+      background: var(--bg);
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(19, 75, 63, 0.09);
+      margin-bottom: 2px;
+      overflow-x: auto;
     }
 
     .demo-keys {
@@ -497,6 +456,29 @@
       padding: 2px 7px;
       font-size: 0.84rem;
       color: var(--ink);
+    }
+
+    .demo-caret {
+      display: inline-block;
+      width: 1.5px;
+      height: 1.05em;
+      background: var(--bamboo);
+      border-radius: 1px;
+      vertical-align: -0.15em;
+      margin: 0 1px;
+      animation: caret-blink 1.05s steps(2, start) infinite;
+    }
+
+    @keyframes caret-blink {
+      to {
+        opacity: 0;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .demo-caret {
+        animation: none;
+      }
     }
 
     .demo-op {
@@ -543,12 +525,13 @@
     /* Section Headings */
     section {
       margin-bottom: 68px;
+      scroll-margin-top: 84px;
     }
 
     .section-title {
       font-size: 1.75rem;
       letter-spacing: -0.02em;
-      margin-bottom: 10px;
+      margin-bottom: 24px;
       text-align: center;
     }
 
@@ -556,46 +539,16 @@
       text-align: center;
       color: var(--ink-muted);
       max-width: 600px;
-      margin: 0 auto 34px;
-    }
-
-    /* Features Grid */
-    .features-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(285px, 1fr));
-      gap: 20px;
-    }
-
-    .card {
-      background: var(--bg-elevated);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      padding: 26px;
-      box-shadow: var(--shadow-sm);
-    }
-
-    .card-icon {
-      width: 40px;
-      height: 40px;
-      border-radius: 10px;
-      background: var(--bamboo-soft);
-      color: var(--bamboo);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 700;
-      font-size: 1.15rem;
-      margin-bottom: 14px;
+      margin: -14px auto 34px;
     }
 
     .card h3 {
-      font-size: 1.12rem;
-      margin-bottom: 8px;
+      font-size: 1.08rem;
       letter-spacing: -0.01em;
     }
 
     .card p {
-      font-size: 0.95rem;
+      font-size: 0.94rem;
       color: var(--ink-muted);
     }
 
@@ -612,7 +565,7 @@
     .install-tabs {
       display: flex;
       justify-content: center;
-      margin-bottom: 20px;
+      margin-bottom: 22px;
     }
 
     .platform-switch {
@@ -815,15 +768,9 @@
       font-weight: 600;
     }
 
-    @media (max-width: 880px) {
-      .showcase {
+    @media (max-width: 760px) {
+      .features-grid {
         grid-template-columns: 1fr;
-      }
-      .demo-item,
-      .demo-item.demo-wide {
-        grid-column: 1 / -1;
-        flex-direction: row;
-        align-items: center;
       }
     }
 
@@ -837,10 +784,6 @@
       .hero {
         padding: 46px 0 36px;
       }
-      .demo-item {
-        flex-direction: column;
-        align-items: flex-start;
-      }
       .install-box {
         padding: 22px;
       }
@@ -851,7 +794,7 @@
   <header>
     <nav class="container nav-inner" aria-label="Main navigation">
       <a href="./" class="brand">
-        <img src="icon.png" alt="ÔKêyTre — Bộ gõ tiếng Việt cho macOS &amp; Windows" width="34" height="34" />
+        <img src="icon.png" alt="ÔKêyTre — Bộ gõ tiếng Việt cho macOS, Windows &amp; ChromeOS" width="34" height="34" />
         <span>ÔKêyTre</span>
       </a>
       <div class="nav-actions">
@@ -863,10 +806,6 @@
           <a class="nav-link" href="#install">
             <span lang="vi">Cài đặt</span>
             <span lang="en">Install</span>
-          </a>
-          <a class="nav-link" href="#faq">
-            <span lang="vi">Hỏi đáp</span>
-            <span lang="en">FAQ</span>
           </a>
         </div>
         <div class="lang-switch" role="group" aria-label="Language switch">
@@ -903,25 +842,25 @@
       <img
         class="hero-icon"
         src="icon.png"
-        alt="Biểu tượng ứng dụng bộ gõ tiếng Việt ÔKêyTre cho macOS và Windows"
+        alt="Biểu tượng bộ gõ tiếng Việt ÔKêyTre cho macOS, Windows và ChromeOS"
         width="116"
         height="116"
         fetchpriority="high"
         decoding="async"
       />
       <div>
-        <span class="badge" lang="vi">Mã nguồn mở · macOS · Windows · ChromeOS</span>
-        <span class="badge" lang="en">Open Source · macOS · Windows · ChromeOS</span>
+        <span class="badge" lang="vi">Miễn phí · Mã mở · Riêng tư</span>
+        <span class="badge" lang="en">Free · Open Source · Private</span>
       </div>
 
-      <h1 lang="vi">Gõ tiếng Việt mượt mà,<br />tự nhiên trên Mac, Windows &amp; Chromebook</h1>
-      <h1 lang="en">Effortless, natural Vietnamese<br />typing for Mac, Windows &amp; Chromebook</h1>
+      <h1 lang="vi">Gõ tiếng Việt tự nhiên nhất!</h1>
+      <h1 lang="en">Type Vietnamese most naturally!</h1>
 
       <p class="hero-sub" lang="vi">
-        <strong>ÔKêyTre</strong> tích hợp gọn nhẹ trên thanh menu macOS, khay hệ thống Windows và bộ gõ ChromeOS, hỗ trợ bỏ dấu tự do, tự động khôi phục từ không phải tiếng Việt, khôi phục tức thì bằng hai phím Shift và sửa từ thông minh tại con trỏ.
+        Bỏ dấu tự do · Khôi phục phím gốc · Sửa từ tại chỗ
       </p>
       <p class="hero-sub" lang="en">
-        <strong>ÔKêyTre</strong> integrates natively with your macOS menu bar, Windows system tray, and ChromeOS shelf with free-order diacritics, automatic non-Vietnamese word restoration, instant dual-Shift restore, and smart word editing right at the cursor.
+        Free-order diacritics · Original keystroke restoration · In-place word editing
       </p>
 
       <div class="cta-row">
@@ -936,8 +875,8 @@
               <polyline points="7 10 12 15 17 10"/>
               <line x1="12" y1="15" x2="12" y2="3"/>
             </svg>
-            <span lang="vi" data-dl-label="macos-vi">Tải cho macOS (.pkg)</span>
-            <span lang="en" data-dl-label="macos-en">Download for macOS (.pkg)</span>
+            <span lang="vi">Tải cho macOS</span>
+            <span lang="en">Download for macOS</span>
           </a>
           <a class="cta-sublink" href="#install" data-open-platform="macos">
             <span lang="vi">Hướng dẫn cài đặt</span>
@@ -992,160 +931,157 @@
           </a>
         </div>
       </div>
-
-      <p class="hero-meta" lang="vi">Miễn phí &amp; Mã nguồn mở (GPL-3.0) · Xử lý phím hoàn toàn ngoại tuyến, không thu thập dữ liệu</p>
-      <p class="hero-meta" lang="en">Free &amp; Open Source (GPL-3.0) · Offline keystroke processing, zero telemetry</p>
     </section>
 
-    <!-- Keystroke Showcase -->
-    <div class="showcase" aria-label="Typing examples">
-      <div class="demo-item demo-wide">
-        <div class="demo-label" lang="vi">Tự động khôi phục từ không phải tiếng Việt</div>
-        <div class="demo-label" lang="en">Auto-restore non-Vietnamese words</div>
-        <div class="demo-keys">
-          <span class="demo-typed">úer</span>
-          <span class="demo-op">+</span>
-          <kbd>Space</kbd>
-          <span class="demo-arrow">→</span>
-          <span class="demo-result">user␣</span>
-        </div>
-      </div>
-
-      <div class="demo-item demo-wide">
-        <div class="demo-label" lang="vi">Khôi phục từ gốc tức thì</div>
-        <div class="demo-label" lang="en">Instant raw-word restore</div>
-        <div class="demo-keys">
-          <span class="demo-typed">rồ␣</span>
-          <span class="demo-op">+</span>
-          <span class="kbd-group"><kbd>⇧ Left</kbd><kbd>⇧ Right</kbd></span>
-          <span class="demo-arrow">→</span>
-          <span class="demo-result">roof␣</span>
-        </div>
-      </div>
-
-      <div class="demo-item">
-        <div class="demo-label" lang="vi">Bỏ dấu tự do</div>
-        <div class="demo-label" lang="en">Free-order diacritics</div>
-        <div class="demo-keys">
-          <span class="demo-typed">tieng</span>
-          <span class="demo-op">+</span>
-          <span class="kbd-group"><kbd>e</kbd><kbd>s</kbd></span>
-          <span class="demo-arrow">→</span>
-          <span class="demo-result">tiếng</span>
-        </div>
-      </div>
-
-      <div class="demo-item">
-        <div class="demo-label" lang="vi">Bật / tắt nhanh bộ gõ</div>
-        <div class="demo-label" lang="en">Quick on/off toggle</div>
-        <div class="demo-keys">
-          <span class="kbd-group"><kbd>⌃</kbd><kbd>Space</kbd></span>
-          <span class="demo-sep">/</span>
-          <span class="kbd-group"><kbd>Ctrl</kbd><kbd>Ctrl</kbd></span>
-          <span class="demo-arrow">→</span>
-          <span class="demo-result" lang="vi">Tắt / Bật</span>
-          <span class="demo-result" lang="en">Off / On</span>
-        </div>
-      </div>
-
-      <div class="demo-item">
-        <div class="demo-label" lang="vi">Sửa lỗi chính tả tuỳ chọn</div>
-        <div class="demo-label" lang="en">Toggleable auto-correction</div>
-        <div class="demo-keys">
-          <span class="demo-typed">ngi</span>
-          <span class="demo-arrow">→</span>
-          <span class="demo-result">nghi</span>
-          <span class="demo-sep">·</span>
-          <span class="demo-typed">tưo</span>
-          <span class="demo-arrow">→</span>
-          <span class="demo-result">tươ</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Features -->
+    <!-- Features & Keystroke Showcase -->
     <section id="features">
       <h2 class="section-title" lang="vi">Tính năng nổi bật</h2>
       <h2 class="section-title" lang="en">Key Features</h2>
-      <p class="section-sub" lang="vi">
-        Thiết kế tối giản, tập trung vào độ chính xác và cảm giác gõ liền mạch trên mọi ứng dụng macOS &amp; Windows.
-      </p>
-      <p class="section-sub" lang="en">
-        Minimal by design, focused on accuracy and a seamless native typing feel across every macOS &amp; Windows app.
-      </p>
-
       <div class="features-grid">
         <article class="card">
-          <div class="card-icon" aria-hidden="true">⌨️</div>
-          <h3 lang="vi">Telex, VNI &amp; VIQR</h3>
-          <h3 lang="en">Telex, VNI &amp; VIQR</h3>
+          <h3 lang="vi">Tự động khôi phục từ không phải tiếng Việt</h3>
+          <h3 lang="en">Auto-Restore Non-Vietnamese Words</h3>
+          <div class="card-demo">
+            <div class="demo-keys">
+              <span class="demo-typed">úer</span>
+              <span class="demo-op">+</span>
+              <kbd>Space</kbd>
+              <span class="demo-arrow">→</span>
+              <span class="demo-result">user␣</span>
+            </div>
+          </div>
           <p lang="vi">
-            Hỗ trợ đầy đủ ba kiểu gõ phổ biến nhất. Cho phép gõ dấu thanh và dấu mũ/móc ở bất kỳ vị trí nào trong âm tiết, hoặc huỷ dấu nhanh bằng phím <code>z</code>.
+            Tự động trả các từ không phải tiếng Việt (như <code>user</code>, <code>text</code>) về ký tự gốc ngay khi chuyển sang từ mới.
           </p>
           <p lang="en">
-            Full support for all three standard Vietnamese input styles. Type tone marks and vowel modifiers anywhere in a syllable, or strip marks cleanly.
+            Automatically restores non-Vietnamese words (like <code>user</code>, <code>text</code>) to raw characters as soon as you move on to the next word.
           </p>
         </article>
 
         <article class="card">
-          <div class="card-icon" aria-hidden="true">⇧</div>
-          <h3 lang="vi">Khôi phục từ gốc</h3>
-          <h3 lang="en">Raw-Word Restoration</h3>
+          <h3 lang="vi">Khôi phục từ bằng tay</h3>
+          <h3 lang="en">Restore Word Manually</h3>
+          <div class="card-demo">
+            <div class="demo-keys">
+              <span class="demo-typed">thế␣</span>
+              <span class="demo-op">+</span>
+              <span class="kbd-group"><kbd>⇧ Left</kbd><kbd>⇧ Right</kbd></span>
+              <span class="demo-arrow">→</span>
+              <span class="demo-result">these␣</span>
+            </div>
+          </div>
           <p lang="vi">
-            Tự động trả các từ không phải tiếng Việt (như <code>user</code>) về ký tự gốc ngay khi chuyển sang từ mới.
+            Với những từ tiếng Anh gõ được ra từ tiếng Việt hợp lệ (ví dụ <code>these</code>→<code>thế</code>), nhấn đồng thời hai phím <code>Shift</code> (ngay cả sau dấu cách) để trả về từ gốc.
           </p>
           <p lang="en">
-            Automatically restores non-Vietnamese words (like <code>user</code>) to raw characters as soon as you move on to the next word.
+            For English words that happen to form valid Vietnamese syllables, press both <code>Shift</code> keys together—even right after Space—to restore raw text.
           </p>
         </article>
 
         <article class="card">
-          <div class="card-icon" aria-hidden="true">I</div>
-          <h3 lang="vi">Sửa từ thông minh tại con trỏ</h3>
-          <h3 lang="en">Smart Cursor Word Editing</h3>
+          <h3 lang="vi">Telex, VNI, VIQR &amp; Bỏ dấu tự do</h3>
+          <h3 lang="en">Telex, VNI, VIQR &amp; Free-Order Diacritics</h3>
+          <div class="card-demo">
+            <div class="demo-keys">
+              <span class="demo-typed">tieng</span>
+              <span class="demo-op">+</span>
+              <span class="kbd-group"><kbd>e</kbd><kbd>s</kbd></span>
+              <span class="demo-arrow">→</span>
+              <span class="demo-result">tiếng</span>
+            </div>
+          </div>
           <p lang="vi">
-            Quay lại sửa chữ trên cùng một dòng dễ dàng, hoặc đặt con trỏ vào từ bất kỳ trong các ứng dụng chuẩn để sửa dấu trực tiếp.
-            Trên macOS, tuỳ chọn <strong>Tích hợp sâu</strong> mở rộng hỗ trợ đầy đủ cho Terminal.
+            Hỗ trợ ba kiểu gõ phổ biến nhất. Gõ dấu thanh và dấu mũ/móc ở bất kỳ vị trí nào trong âm tiết, hoặc huỷ dấu nhanh bằng phím <code>z</code>.
           </p>
           <p lang="en">
-            Backspace into earlier words on the same line, or click directly inside any word in supported apps to edit its diacritics.
-            On macOS, optional <strong>Deep Integration</strong> adds full Terminal command-line editing.
+            Full support for all three standard styles. Type tone marks and vowel modifiers anywhere in a syllable, or strip marks cleanly with <code>z</code>.
           </p>
         </article>
 
         <article class="card">
-          <div class="card-icon" aria-hidden="true">✓</div>
-          <h3 lang="vi">Tuỳ chỉnh chính tả &amp; quy tắc dấu</h3>
-          <h3 lang="en">Configurable Orthography</h3>
+          <h3 lang="vi">Sửa từ tại chỗ</h3>
+          <h3 lang="en">In-Place Word Editing</h3>
+          <div class="card-demo">
+            <div class="demo-keys">
+              <span class="demo-typed">chao<span class="demo-caret" aria-hidden="true"></span> bạn</span>
+              <span class="demo-op">+</span>
+              <kbd>f</kbd>
+              <span class="demo-arrow">→</span>
+              <span class="demo-result">chào bạn</span>
+            </div>
+          </div>
           <p lang="vi">
-            Bật/tắt riêng từng quy tắc: đặt dấu kiểu mới (<code>hoà, khoẻ, thuý</code> thay vì <code>hòa, khỏe, thúy</code>), tự sửa <code>ng + i/e → nghi/nghe</code>, <code>ngh + a/o/u → nga/ngo/ngu</code>, và <code>ưo → ươ</code>.
+            Dùng phím mũi tên hoặc đặt con trỏ vào từ đã gõ để sửa dấu trực tiếp mà không cần xoá gõ lại (hỗ trợ cả Terminal trên macOS với <strong>Tích hợp sâu</strong>).
           </p>
           <p lang="en">
-            Toggle each rule individually: modern tone placement (<code>oà, oé, uý</code> vs <code>òa, óe, úy</code>), <code>ng + i/e → nghi/nghe</code>, <code>ngh + a/o/u → nga/ngo/ngu</code>, and <code>ưo → ươ</code>.
+            Arrow back or click into any existing word to update its diacritics in place without retyping (including macOS Terminal via <strong>Deep Integration</strong>).
           </p>
         </article>
 
         <article class="card">
-          <div class="card-icon" aria-hidden="true">⌘</div>
+          <h3 lang="vi">Sửa lỗi chính tả</h3>
+          <h3 lang="en">Orthography Correction</h3>
+          <div class="card-demo">
+            <div class="demo-keys">
+              <span class="demo-typed">ngi</span>
+              <span class="demo-arrow">→</span>
+              <span class="demo-result">nghi</span>
+              <span class="demo-sep">·</span>
+              <span class="demo-typed">tưo</span>
+              <span class="demo-arrow">→</span>
+              <span class="demo-result">tươ</span>
+            </div>
+          </div>
+          <p lang="vi">
+            Bật/tắt riêng từng quy tắc: đặt dấu kiểu mới (<code>hoà, khoẻ, thuý</code> thay vì <code>hòa, khỏe, thúy</code>), tự sửa <code>ưo → ươ</code> và <code>ng ↔ ngh</code>.
+          </p>
+          <p lang="en">
+            Toggle each rule individually: modern (<code>oà, oé, uý</code>) vs. traditional (<code>òa, óe, úy</code>) tone placement, plus <code>ưo → ươ</code> and <code>ng ↔ ngh</code>.
+          </p>
+        </article>
+
+        <article class="card">
           <h3 lang="vi">Tích hợp hệ thống</h3>
           <h3 lang="en">Native System Integration</h3>
-          <p lang="vi">
-            Hoạt động như bộ gõ hệ thống trên macOS và ChromeOS (chuyển bằng <code>Control + Space</code>), hoặc nằm gọn trên khay hệ thống Windows (nhấn <code>Ctrl Trái + Ctrl Phải</code> để bật/tắt).
+          <div class="card-demo">
+            <div class="demo-keys" data-os="macos">
+              <kbd>⌃</kbd>
+              <span class="demo-op">+</span>
+              <kbd>Space</kbd>
+              <span class="demo-arrow">→</span>
+              <span class="demo-result">ABC / ÔKT</span>
+            </div>
+            <div class="demo-keys" data-os="chromeos">
+              <kbd>Ctrl</kbd>
+              <span class="demo-op">+</span>
+              <kbd>Space</kbd>
+              <span class="demo-arrow">→</span>
+              <span class="demo-result">EN / VI</span>
+            </div>
+            <div class="demo-keys" data-os="windows">
+              <span class="kbd-group"><kbd>Ctrl</kbd><kbd>Ctrl</kbd></span>
+              <span class="demo-arrow">→</span>
+              <span class="demo-result" lang="vi">Tắt / Bật</span>
+              <span class="demo-result" lang="en">Off / On</span>
+            </div>
+          </div>
+          <p lang="vi" data-os="macos">
+            Hoạt động như bộ gõ hệ thống macOS (<code>ÔKT</code> trên thanh menu, chuyển bằng <code>⌃ + Space</code>) và xử lý phím hoàn toàn trên máy của bạn..
           </p>
-          <p lang="en">
-            Works as a native system input method on macOS and ChromeOS (switch with <code>Control + Space</code>), and lives quietly in the Windows system tray (press <code>Left Ctrl + Right Ctrl</code> to toggle on/off).
+          <p lang="en" data-os="macos">
+            Functions as a native macOS input method (<code>ÔKT</code> in the menu bar, switched with <code>⌃ + Space</code>), running entirely on your device.
           </p>
-        </article>
-
-        <article class="card">
-          <div class="card-icon" aria-hidden="true">⚡</div>
-          <h3 lang="vi">Nhẹ, nhanh &amp; riêng tư</h3>
-          <h3 lang="en">Fast, Lightweight &amp; Private</h3>
-          <p lang="vi">
-            Khởi động tức thì, chiếm cực ít tài nguyên hệ thống và phản hồi phím mượt mà không độ trễ. Hoạt động hoàn toàn ngoại tuyến, không thu thập bất kỳ dữ liệu nào.
+          <p lang="vi" data-os="windows">
+            Nằm gọn trên khay hệ thống Windows (nhấn <code>Ctrl Trái + Ctrl Phải</code> để bật/tắt nhanh) và xử lý phím hoàn toàn trên máy của bạn.
           </p>
-          <p lang="en">
-            Launches instantly, uses minimal system resources, and responds smoothly without lag. Processes keystrokes completely offline with zero data collection.
+          <p lang="en" data-os="windows">
+            Lives quietly in the Windows system tray (press <code>Left Ctrl + Right Ctrl</code> to toggle on/off), running entirely on your device.
+          </p>
+          <p lang="vi" data-os="chromeos">
+            Hoạt động như bộ gõ hệ thống ChromeOS (<code>VI</code> trên thanh kệ, chuyển bằng <code>Ctrl + Space</code>) và xử lý phím hoàn toàn trên máy của bạn.
+          </p>
+          <p lang="en" data-os="chromeos">
+            Functions as a native ChromeOS input method (<code>VI</code> on the shelf, switched with <code>Ctrl + Space</code>), running entirely on your device.
           </p>
         </article>
       </div>
@@ -1153,14 +1089,8 @@
 
     <!-- Installation -->
     <section id="install">
-      <h2 class="section-title" lang="vi">Cài đặt trong 1 phút</h2>
-      <h2 class="section-title" lang="en">1-Minute Setup</h2>
-      <p class="section-sub" lang="vi">
-        Hỗ trợ macOS Sonoma 14.0+ (Apple Silicon &amp; Intel), Windows 10/11 (x64) và ChromeOS (Chromebook).
-      </p>
-      <p class="section-sub" lang="en">
-        Works on macOS Sonoma 14.0+ (Apple Silicon &amp; Intel), Windows 10/11 (x64), and ChromeOS (Chromebook).
-      </p>
+      <h2 class="section-title" lang="vi">Cài đặt trong một nốt nhạc</h2>
+      <h2 class="section-title" lang="en">Up and Typing in Seconds</h2>
 
       <div class="install-tabs">
         <div class="platform-switch" role="tablist" aria-label="Platform">
@@ -1281,98 +1211,20 @@
       </div>
     </section>
 
-    <!-- FAQ -->
-    <section id="faq">
-      <h2 class="section-title" lang="vi">Câu hỏi thường gặp</h2>
-      <h2 class="section-title" lang="en">Frequently Asked Questions</h2>
-      <p class="section-sub" lang="vi">
-        Giải đáp nhanh những thắc mắc phổ biến khi cài đặt và sử dụng bộ gõ tiếng Việt ÔKêyTre trên macOS và Windows.
-      </p>
-      <p class="section-sub" lang="en">
-        Quick answers to common questions about installing and typing Vietnamese with ÔKêyTre on macOS and Windows.
-      </p>
-
-      <div class="faq-list">
-        <details class="faq-item" open>
-          <summary>
-            <span lang="vi">ÔKêyTre hỗ trợ những hệ điều hành và thiết bị nào?</span>
-            <span lang="en">Which operating systems and devices does ÔKêyTre support?</span>
-          </summary>
-          <div class="faq-answer">
-            <p lang="vi">
-              Trên <strong>macOS</strong>, ÔKêyTre là Universal binary chạy nguyên bản trên cả chip <strong>Apple Silicon (M1, M2, M3, M4)</strong> lẫn <strong>Intel</strong> (từ <strong>macOS Sonoma 14.0</strong> trở lên). Trên <strong>Windows</strong>, ÔKêyTre là ứng dụng độc lập chạy ngay cho <strong>Windows 10 và Windows 11 (x64)</strong>. Trên <strong>ChromeOS (Chromebook)</strong>, ÔKêyTre là tiện ích bộ gõ hệ thống cài đặt trực tiếp từ <a href="https://chromewebstore.google.com/detail/%C3%B4k%C3%AAytre-vietnamese-ime/hjibfdblmdhlajdbbkppfpmmakonligp" target="_blank" rel="noopener noreferrer"><strong>Chrome Web Store</strong></a>.
-            </p>
-            <p lang="en">
-              On <strong>macOS</strong>, ÔKêyTre ships as a Universal binary running natively on both <strong>Apple Silicon (M1, M2, M3, M4)</strong> and <strong>Intel</strong> Macs (<strong>macOS Sonoma 14.0+</strong>). On <strong>Windows</strong>, ÔKêyTre ships as a standalone native app for <strong>Windows 10 &amp; 11 (x64)</strong>. On <strong>ChromeOS (Chromebook)</strong>, ÔKêyTre installs directly as a system input method extension from the <a href="https://chromewebstore.google.com/detail/%C3%B4k%C3%AAytre-vietnamese-ime/hjibfdblmdhlajdbbkppfpmmakonligp" target="_blank" rel="noopener noreferrer"><strong>Chrome Web Store</strong></a>.
-            </p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>
-            <span lang="vi">Làm sao để gõ xen kẽ từ tiếng Anh hoặc tắt nhanh bộ gõ khi đang dùng ÔKêyTre?</span>
-            <span lang="en">How do I type English words inline or quickly toggle ÔKêyTre off?</span>
-          </summary>
-          <div class="faq-answer">
-            <p lang="vi">
-              Mặc định ÔKêyTre <strong>tự động khôi phục từ không phải tiếng Việt</strong> (như <code>user</code>) về ký tự gốc ngay khi bạn chuyển sang từ mới — có thể bật/tắt ngay trên thanh menu / khay hệ thống. Với những từ tiếng Anh trùng âm tiết tiếng Việt (như <code>roof </code> → <code>rồ </code>), hãy nhấn đồng thời <code>⇧ Trái + ⇧ Phải</code> (trong lúc gõ hoặc ngay sau dấu cách) để khôi phục thủ công, hoặc chuyển nguồn nhập bằng <code>Control + Space</code> trên macOS / nhấn <code>Ctrl Trái + Ctrl Phải</code> trên Windows.
-            </p>
-            <p lang="en">
-              By default, ÔKêyTre <strong>automatically restores non-Vietnamese words</strong> (such as <code>user</code>) back to raw characters as soon as you move on to the next word — toggleable directly from the menu bar or system tray. For English words whose Telex output happens to be a valid Vietnamese syllable (like <code>roof </code> → <code>rồ </code>), press <code>Left ⇧ + Right ⇧</code> (mid-word or right after Space) to restore manually, or switch input sources with <code>Control + Space</code> on macOS / press <code>Left Ctrl + Right Ctrl</code> on Windows.
-            </p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>
-            <span lang="vi">ÔKêyTre khác gì so với bộ gõ tiếng Việt mặc định trên macOS và Windows?</span>
-            <span lang="en">How does ÔKêyTre differ from the built-in macOS and Windows Vietnamese keyboards?</span>
-          </summary>
-          <div class="faq-answer">
-            <p lang="vi">
-              ÔKêyTre tránh dùng vùng gạch chân tạm (pre-edit underline) của bộ gõ mặc định vốn hay gây lỗi nuốt chữ hoặc nhân đôi ký tự trên thanh địa chỉ trình duyệt, Spotlight và IDE. Ngoài ra ÔKêyTre hỗ trợ tự động khôi phục từ không phải tiếng Việt khi gõ xen kẽ, bỏ dấu tự do, sửa từ ngay tại con trỏ, khôi phục nhanh bằng <code>⇧ + ⇧</code> và tuỳ chỉnh quy tắc chính tả thống nhất trên cả macOS và Windows.
-            </p>
-            <p lang="en">
-              ÔKêyTre avoids the pre-edit underline buffer used by stock OS IMEs that often causes swallowed or duplicated characters in browser address bars, Spotlight, and IDEs, while adding automatic restoration of non-Vietnamese words, free-order diacritics, smart cursor word editing, instant <code>⇧ + ⇧</code> restore, and consistent orthography rules across both macOS and Windows.
-            </p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>
-            <span lang="vi">ÔKêyTre có an toàn và riêng tư không? Khi nào cần quyền Trợ năng trên macOS?</span>
-            <span lang="en">Is ÔKêyTre safe and private, and when is macOS Accessibility permission needed?</span>
-          </summary>
-          <div class="faq-answer">
-            <p lang="vi">
-              ÔKêyTre là phần mềm miễn phí, mã nguồn mở theo giấy phép <strong>GNU GPL-3.0</strong>, xử lý phím gõ 100% cục bộ trên máy tính của bạn và không thu thập hay gửi bất kỳ dữ liệu bàn phím nào ra ngoài. Trên macOS, ÔKêyTre hoạt động như bộ gõ <code>InputMethodKit</code> tiêu chuẩn nên <strong>không cần cấp quyền Accessibility (Trợ năng)</strong> cho nhu cầu gõ hàng ngày; quyền Trợ năng hoàn toàn là tuỳ chọn và chỉ được yêu cầu khi bạn chủ động bật <strong>Tích hợp sâu</strong> để hỗ trợ đầy đủ phím mũi tên và chỉnh sửa dòng lệnh trong ứng dụng Terminal. Trên Windows, bản phát hành mã nguồn mở chưa ký chứng thư thương mại có thể hiện cảnh báo SmartScreen ở lần mở đầu tiên — bạn có thể tự kiểm tra hoặc biên dịch trực tiếp từ mã nguồn trên GitHub.
-            </p>
-            <p lang="en">
-              ÔKêyTre is 100% free and open source under <strong>GNU GPL-3.0</strong>, processes keystrokes strictly offline on your device, and never collects or transmits typing data. On macOS, ÔKêyTre runs as a standard <code>InputMethodKit</code> input source and <strong>does not require Accessibility permission</strong> for everyday typing — Accessibility is completely opt-in and only requested if you enable <strong>Deep Integration</strong> for full arrow-key and command-line editing in Terminal. On Windows, unsigned open-source releases may trigger a SmartScreen warning on first run — you can audit the full source code or build directly from GitHub.
-            </p>
-          </div>
-        </details>
-      </div>
-    </section>
-
-    <section id="privacy" class="faq-section" aria-labelledby="privacy-heading-vi">
-      <div class="container">
-        <h2 id="privacy-heading-vi" lang="vi">Chính sách quyền riêng tư</h2>
-        <h2 id="privacy-heading-en" lang="en">Privacy Policy</h2>
-        <div class="faq-list">
-          <div style="padding: 1.25rem 1.5rem; border: 1px solid var(--border); border-radius: 14px; background: var(--surface);">
-            <p lang="vi" style="margin: 0;">
-              <strong>ÔKêyTre không thu thập, lưu trữ hay gửi bất kỳ dữ liệu cá nhân hoặc nội dung gõ phím nào.</strong>
-              Mọi xử lý bộ gõ (Telex, VNI, VIQR, khôi phục từ tiếng Anh, đọc ngữ cảnh con trỏ) đều chạy hoàn toàn ngoại tuyến trong bộ nhớ máy của bạn.
-              Bản cài đặt từ GitHub chỉ kết nối tới API công khai của GitHub khi bạn bật kiểm tra cập nhật tự động (tính năng này được tắt hoàn toàn trong bản Microsoft Store).
-            </p>
-            <p lang="en" style="margin: 0;">
-              <strong>ÔKêyTre does not collect, store, or transmit any personal data or keystrokes.</strong>
-              All input processing (Telex, VNI, VIQR, non-Vietnamese word restoration, and caret context reading) runs strictly offline in local memory on your device.
-              Direct GitHub downloads only contact the public GitHub Releases API when automatic update checks are enabled (disabled in Microsoft Store builds).
-            </p>
-          </div>
-        </div>
+    <section id="privacy" aria-labelledby="privacy-heading-vi">
+      <h2 id="privacy-heading-vi" class="section-title" lang="vi">Chính sách quyền riêng tư</h2>
+      <h2 id="privacy-heading-en" class="section-title" lang="en">Privacy Policy</h2>
+      <div class="install-box">
+        <p lang="vi" style="margin: 0; color: var(--ink-muted); font-size: 0.95rem;">
+          <strong style="color: var(--ink);">ÔKêyTre không thu thập, lưu trữ hay gửi bất kỳ dữ liệu cá nhân hoặc nội dung gõ phím nào.</strong>
+          Mọi hoạt động của bộ gõ chạy hoàn toàn trên máy của bạn.
+          Bản cài đặt từ GitHub chỉ kết nối tới API công khai của GitHub khi bạn bật kiểm tra cập nhật tự động (tính năng này được tắt hoàn toàn trong bản Microsoft Store và Chrome Web Store).
+        </p>
+        <p lang="en" style="margin: 0; color: var(--ink-muted); font-size: 0.95rem;">
+          <strong style="color: var(--ink);">ÔKêyTre does not collect, store, or transmit any personal data or keystrokes.</strong>
+          All input method operations run entirely on your device.
+          Direct GitHub downloads only contact the public GitHub Releases API when automatic update checks are enabled (disabled in Microsoft Store and Chrome Web Store builds).
+        </p>
       </div>
     </section>
   </main>
@@ -1516,6 +1368,7 @@
       const dlChromeStore = document.getElementById("dl-chrome-store");
 
       function setPlatform(platform) {
+        root.setAttribute("data-platform", platform);
         platformBtns.forEach((btn) => {
           const active = btn.getAttribute("data-set-platform") === platform;
           btn.classList.toggle("active", active);
@@ -1656,19 +1509,10 @@
 
             if (bestMac) {
               if (dlMac && bestMac.downloadUrl) dlMac.href = bestMac.downloadUrl;
-              const viSpan = document.querySelector('[data-dl-label="macos-vi"]');
-              const enSpan = document.querySelector('[data-dl-label="macos-en"]');
-              if (viSpan) viSpan.textContent = "Tải cho macOS (.pkg · " + bestMac.ver.label + ")";
-              if (enSpan) enSpan.textContent = "Download for macOS (.pkg · " + bestMac.ver.label + ")";
               if (bestMac.pageUrl) {
                 document.querySelectorAll('[data-release-link="macos"]').forEach((el) => {
                   el.href = bestMac.pageUrl;
-                  if (bestChromeOs && bestChromeOs.pageUrl) {
-              document.querySelectorAll('[data-release-link="chromeos"]').forEach((el) => {
-                el.href = bestChromeOs.pageUrl;
-              });
-            }
-          });
+                });
               }
             }
 
@@ -1676,12 +1520,7 @@
               if (bestWin.downloadUrl) {
                 document.querySelectorAll('[data-dl-direct="windows"]').forEach((el) => {
                   el.href = bestWin.downloadUrl;
-                  if (bestChromeOs && bestChromeOs.pageUrl) {
-              document.querySelectorAll('[data-release-link="chromeos"]').forEach((el) => {
-                el.href = bestChromeOs.pageUrl;
-              });
-            }
-          });
+                });
               }
               const viSpan = document.querySelector('[data-dl-label="windows-vi"]');
               const enSpan = document.querySelector('[data-dl-label="windows-en"]');
@@ -1690,14 +1529,10 @@
               if (bestWin.pageUrl) {
                 document.querySelectorAll('[data-release-link="windows"]').forEach((el) => {
                   el.href = bestWin.pageUrl;
-                  if (bestChromeOs && bestChromeOs.pageUrl) {
-              document.querySelectorAll('[data-release-link="chromeos"]').forEach((el) => {
-                el.href = bestChromeOs.pageUrl;
-              });
-            }
-          });
+                });
               }
             }
+
             if (bestChromeOs && bestChromeOs.pageUrl) {
               document.querySelectorAll('[data-release-link="chromeos"]').forEach((el) => {
                 el.href = bestChromeOs.pageUrl;
