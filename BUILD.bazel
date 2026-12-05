@@ -67,6 +67,12 @@ alias(
     target_compatible_with = ["@platforms//os:windows"],
 )
 
+# ChromeOS Input Method Extension (`OKeyTre-ChromeOS.zip`)
+alias(
+    name = "OKeyTreChromeOS",
+    actual = "//chromeos:OKeyTreChromeOS",
+)
+
 # Unit Test Library & Runner (`OKeyTreTests`)
 swift_library(
     name = "OKeyTreTestsLib",

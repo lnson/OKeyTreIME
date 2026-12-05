@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ÔKêyTre — Cài đặt bộ gõ ChromeOS</title>
+  <link rel="stylesheet" href="options.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <img src="icons/icon-48.png" alt="ÔKêyTre" width="36" height="36" />
+        <div>
+          <h1>ÔKêyTre</h1>
+          <span class="subtitle" data-i18n="optionsSubtitle">Bộ gõ tiếng Việt cho ChromeOS</span>
+        </div>
+      </div>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button type="button" data-set-lang="vi" class="active">VI</button>
+        <button type="button" data-set-lang="en">EN</button>
+      </div>
+    </header>
+
+    <section class="card">
+      <h2 data-i18n="sectionInputMethod">Kiểu gõ</h2>
+      <div class="style-pills" role="radiogroup">
+        <label class="pill">
+          <input type="radio" name="style" value="telex" />
+          <span>Telex</span>
+        </label>
+        <label class="pill">
+          <input type="radio" name="style" value="vni" />
+          <span>VNI</span>
+        </label>
+        <label class="pill">
+          <input type="radio" name="style" value="viqr" />
+          <span>VIQR</span>
+        </label>
+        <label class="pill">
+          <input type="radio" name="style" value="off" />
+          <span data-i18n="styleOff">Tắt</span>
+        </label>
+      </div>
+      <p class="hint" data-i18n-formatted="shortcutHint">
+        Mẹo: Nhấn đồng thời <strong>Ctrl Trái + Ctrl Phải</strong> để bật/tắt nhanh, hoặc <strong>Shift Trái + Shift Phải</strong> để khôi phục từ vừa gõ.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2 data-i18n="sectionTonesSpelling">Bỏ dấu &amp; Chính tả</h2>
+
+      <label class="toggle-row">
+        <div>
+          <div class="toggle-title" data-i18n="toggleRestoreTitle">Tự động khôi phục từ không phải tiếng Việt</div>
+          <div class="toggle-desc" data-i18n-formatted="toggleRestoreDesc">Giữ nguyên các từ tiếng Anh như <code>window</code>, <code>user</code>, <code>text</code> khi chuyển sang từ mới.</div>
+        </div>
+        <input type="checkbox" id="restoreInvalidWords" />
+      </label>
+
+      <label class="toggle-row">
+        <div>
+          <div class="toggle-title" data-i18n="toggleModernToneTitle">Đặt dấu theo chính tả kiểu mới</div>
+          <div class="toggle-desc" data-i18n-formatted="toggleModernToneDesc">Đặt dấu trên nguyên âm chính: <code>hoà</code>, <code>khoẻ</code>, <code>thuý</code>.</div>
+        </div>
+        <input type="checkbox" id="modernTone" />
+      </label>
+
+      <label class="toggle-row">
+        <div>
+          <div class="toggle-title" data-i18n="toggleUoHornTitle">Tự động chuyển &ldquo;ưo&rdquo; → &ldquo;ươ&rdquo;</div>
+        </div>
+        <input type="checkbox" id="uoHorn" />
+      </label>
+
+      <label class="toggle-row">
+        <div>
+          <div class="toggle-title" data-i18n="toggleNgToNghTitle">Tự động chuyển &ldquo;ng + i/e&rdquo; → &ldquo;nghi/nghe&rdquo;</div>
+        </div>
+        <input type="checkbox" id="ngToNgh" />
+      </label>
+
+      <label class="toggle-row">
+        <div>
+          <div class="toggle-title" data-i18n="toggleNghToNgTitle">Tự động chuyển &ldquo;ngh + a/o/u&rdquo; → &ldquo;nga/ngo/ngu&rdquo;</div>
+        </div>
+        <input type="checkbox" id="nghToNg" />
+      </label>
+    </section>
+
+    <section class="card">
+      <h2 data-i18n="sectionSandbox">Gõ thử ngay</h2>
+      <textarea
+        id="sandboxInput"
+        rows="3"
+        spellcheck="false"
+        data-i18n-placeholder="sandboxPlaceholder"
+        placeholder="Gõ thử tiếng Việt xen lẫn English tại đây…"
+      ></textarea>
+    </section>
+
+    <section class="card setup-card">
+      <h2 data-i18n="sectionActivate">Kích hoạt trên Chromebook</h2>
+      <ol>
+        <li data-i18n-formatted="activateStep1">Mở <strong>Cài đặt ChromeOS → Thiết bị → Bàn phím và phương thức nhập</strong>.</li>
+        <li data-i18n-formatted="activateStep2">Chọn <strong>Thêm phương thức nhập</strong>, tìm <strong>ÔKêyTre</strong> và thêm vào danh sách.</li>
+        <li data-i18n-formatted="activateStep3">Nhấn <strong>Ctrl + Space</strong> để chuyển sang bộ gõ <strong>ÔKêyTre</strong>.</li>
+      </ol>
+    </section>
+  </div>
+  <script type="module" src="options.js"></script>
+</body>
+</html>

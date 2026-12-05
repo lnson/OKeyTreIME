@@ -1,0 +1,118 @@
+{
+  "extName": {
+    "message": "ÔKêyTre Vietnamese IME",
+    "description": "Extension name shown in Chrome Web Store and chrome://extensions (max 75 chars)."
+  },
+  "extShortName": {
+    "message": "ÔKêyTre",
+    "description": "Short name of the extension."
+  },
+  "extDescription": {
+    "message": "Fast, lightweight Vietnamese input method (Telex, VNI, VIQR) with English auto-restore and smart cursor editing for ChromeOS.",
+    "description": "Extension summary shown in Chrome Web Store (max 132 chars)."
+  },
+  "actionTitle": {
+    "message": "ÔKêyTre Settings",
+    "description": "Tooltip for toolbar icon."
+  },
+  "imeName": {
+    "message": "ÔKêyTre (Vietnamese)",
+    "description": "Input method name in ChromeOS Keyboard and inputs settings."
+  },
+  "imeDescription": {
+    "message": "Vietnamese input method (Telex, VNI, VIQR) powered by ÔKêyTre",
+    "description": "Input method description in ChromeOS settings."
+  },
+  "menuOff": {
+    "message": "Off (English)",
+    "description": "ChromeOS IME shelf menu item to disable Vietnamese input."
+  },
+  "menuAutoRestore": {
+    "message": "Auto-restore English words",
+    "description": "ChromeOS IME shelf menu checkbox for English auto-restore."
+  },
+  "menuModernTone": {
+    "message": "Modern tone placement (hoà, thuý)",
+    "description": "ChromeOS IME shelf menu checkbox for modern orthography."
+  },
+  "menuOpenSettings": {
+    "message": "ÔKêyTre Settings…",
+    "description": "ChromeOS IME shelf menu item opening the Options page."
+  },
+  "optionsPageTitle": {
+    "message": "ÔKêyTre — ChromeOS Vietnamese IME Settings",
+    "description": "Document title of the Options page."
+  },
+  "optionsSubtitle": {
+    "message": "Vietnamese IME for ChromeOS",
+    "description": "Header subtitle in Options UI."
+  },
+  "sectionInputMethod": {
+    "message": "Input Method",
+    "description": "Heading for input style selection card."
+  },
+  "styleOff": {
+    "message": "Off",
+    "description": "Label for Off radio pill."
+  },
+  "shortcutHint": {
+    "message": "Tip: Press **Left Ctrl + Right Ctrl** simultaneously to toggle On/Off, or **Left Shift + Right Shift** to restore the last typed word.",
+    "description": "Shortcut hint below input style pills."
+  },
+  "sectionTonesSpelling": {
+    "message": "Tones & Spelling",
+    "description": "Heading for orthography and spelling toggles card."
+  },
+  "toggleRestoreTitle": {
+    "message": "Auto-restore non-Vietnamese words",
+    "description": "Title for auto-restore invalid words toggle."
+  },
+  "toggleRestoreDesc": {
+    "message": "Automatically restore English words like `window`, `user`, `text` on word boundary.",
+    "description": "Description for auto-restore invalid words toggle."
+  },
+  "toggleModernToneTitle": {
+    "message": "Modern Vietnamese orthography",
+    "description": "Title for modern tone placement toggle."
+  },
+  "toggleModernToneDesc": {
+    "message": "Place tone marks on the main vowel: `hoà`, `khoẻ`, `thuý`.",
+    "description": "Description for modern tone placement toggle."
+  },
+  "toggleUoHornTitle": {
+    "message": "Convert “ưo” → “ươ”",
+    "description": "Title for uo -> uo-horn toggle."
+  },
+  "toggleNgToNghTitle": {
+    "message": "Convert “ng + i/e” → “nghi/nghe”",
+    "description": "Title for ng -> ngh toggle."
+  },
+  "toggleNghToNgTitle": {
+    "message": "Convert “ngh + a/o/u” → “nga/ngo/ngu”",
+    "description": "Title for ngh -> ng toggle."
+  },
+  "sectionSandbox": {
+    "message": "Live Typing Sandbox",
+    "description": "Heading for live typing test area."
+  },
+  "sandboxPlaceholder": {
+    "message": "Try typing Vietnamese mixed with English here…",
+    "description": "Placeholder text for live typing sandbox textarea."
+  },
+  "sectionActivate": {
+    "message": "Activate on Chromebook",
+    "description": "Heading for Chromebook setup instructions."
+  },
+  "activateStep1": {
+    "message": "Open **ChromeOS Settings → Device → Keyboard and inputs**.",
+    "description": "Step 1 of Chromebook activation guide."
+  },
+  "activateStep2": {
+    "message": "Click **Add input methods**, search for **ÔKêyTre**, and add it.",
+    "description": "Step 2 of Chromebook activation guide."
+  },
+  "activateStep3": {
+    "message": "Press **Ctrl + Space** to switch to **ÔKêyTre**.",
+    "description": "Step 3 of Chromebook activation guide."
+  }
+}

@@ -1,0 +1,194 @@
+# Copyright (C) 2026 lnson
+# SPDX-License-Identifier: GPL-3.0-only
+
+load("@emsdk//emscripten_toolchain:wasm_rules.bzl", "wasm_cc_binary")
+load("@rules_cc//cc:defs.bzl", "cc_binary")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+package(default_visibility = ["//visibility:public"])
+
+WASM_EXPORTS = [
+    "_okeytre_wasm_alloc",
+    "_okeytre_wasm_free",
+    "_okeytre_get_default_max_buffer_size",
+    "_okeytre_get_min_buffer_size",
+    "_okeytre_get_max_buffer_size",
+    "_okeytre_is_word_boundary",
+    "_okeytre_buffer_create",
+    "_okeytre_buffer_destroy",
+    "_okeytre_buffer_reset",
+    "_okeytre_buffer_get_style",
+    "_okeytre_buffer_set_style",
+    "_okeytre_buffer_get_modern_tone",
+    "_okeytre_buffer_set_modern_tone",
+    "_okeytre_buffer_get_uo_horn",
+    "_okeytre_buffer_set_uo_horn",
+    "_okeytre_buffer_get_ng_to_ngh",
+    "_okeytre_buffer_set_ng_to_ngh",
+    "_okeytre_buffer_get_ngh_to_ng",
+    "_okeytre_buffer_set_ngh_to_ng",
+    "_okeytre_buffer_get_restore_invalid_words",
+    "_okeytre_buffer_set_restore_invalid_words",
+    "_okeytre_buffer_get_max_size",
+    "_okeytre_buffer_set_max_size",
+    "_okeytre_buffer_consume_caret_read_request",
+    "_okeytre_buffer_seed_with_surrounding_text",
+    "_okeytre_buffer_handle_input",
+    "_okeytre_buffer_restore_current_word",
+]
+
+cc_binary(
+    name = "okeytre_engine",
+    srcs = ["wasm-bridge.cc"],
+    copts = [
+        "-Oz",
+        "-fno-exceptions",
+        "-fno-rtti",
+    ],
+    linkopts = [
+        "-Oz",
+        "-fno-exceptions",
+        "-fno-rtti",
+        "--no-entry",
+        "-sSTANDALONE_WASM=1",
+        "-sERROR_ON_UNDEFINED_SYMBOLS=1",
+        "-sEXPORTED_FUNCTIONS=[" + ",".join(["'" + sym + "'" for sym in WASM_EXPORTS]) + "]",
+    ],
+    deps = [
+        "//OKeyTre/ime/core:OKeyTreEngineLib",
+    ],
+)
+
+wasm_cc_binary(
+    name = "okeytre_engine_wasm",
+    cc_target = ":okeytre_engine",
+    outputs = ["okeytre_engine.wasm"],
+)
+
+TS_SOURCES = [
+    "extension/background.ts",
+    "extension/chrome-ime.d.ts",
+    "extension/i18n.ts",
+    "extension/ime-controller.ts",
+    "extension/options.ts",
+    "extension/wasm-engine.ts",
+    "ime-controller_test.ts",
+    "node-test.d.ts",
+]
+
+COMPILED_EXTENSION_JS = [
+    "dist/extension/background.js",
+    "dist/extension/i18n.js",
+    "dist/extension/ime-controller.js",
+    "dist/extension/options.js",
+    "dist/extension/wasm-engine.js",
+]
+
+genrule(
+    name = "compile_ts",
+    srcs = TS_SOURCES + [
+        "package.json",
+        "tsconfig.json",
+        "@typescript//:all",
+        "@typescript//:lib/tsc.js",
+    ],
+    outs = COMPILED_EXTENSION_JS + [
+        "dist/ime-controller_test.js",
+        "dist/package.json",
+    ],
+    cmd = (
+        "$(NODE_PATH) $(location @typescript//:lib/tsc.js) " +
+        "--project $(location tsconfig.json) " +
+        "--outDir $(RULEDIR)/dist && " +
+        "cp $(location package.json) $(RULEDIR)/dist/package.json"
+    ),
+    toolchains = ["@rules_nodejs//nodejs:current_node_toolchain"],
+    tools = ["@rules_nodejs//nodejs:current_node_toolchain"],
+)
+
+EXTENSION_STATIC_FILES = [
+    "extension/_locales/en/messages.json",
+    "extension/_locales/vi/messages.json",
+    "extension/manifest.json",
+    "extension/options.css",
+    "extension/options.html",
+    "extension/icons/icon-16.png",
+    "extension/icons/icon-32.png",
+    "extension/icons/icon-48.png",
+    "extension/icons/icon-128.png",
+]
+
+genrule(
+    name = "package_chromeos_extension",
+    srcs = EXTENSION_STATIC_FILES + COMPILED_EXTENSION_JS + [":okeytre_engine_wasm"],
+    outs = ["OKeyTre-ChromeOS.zip"],
+    cmd = (
+        "python3 -c '" +
+        "import sys, zipfile; " +
+        "out_zip = sys.argv[1]; " +
+        "wasm_file = sys.argv[2]; " +
+        "files = sys.argv[3:]; " +
+        "zf = zipfile.ZipFile(out_zip, \"w\", zipfile.ZIP_DEFLATED); " +
+        "zf.write(wasm_file, \"okeytre_engine.wasm\"); " +
+        "[zf.write(f, f.split(\"/extension/\", 1)[1] if \"/extension/\" in f else f.split(\"extension/\", 1)[1]) for f in files]; " +
+        "zf.close()" +
+        "' $@ $(location :okeytre_engine_wasm) " +
+        "$(location dist/extension/background.js) " +
+        "$(location dist/extension/i18n.js) " +
+        "$(location dist/extension/ime-controller.js) " +
+        "$(location dist/extension/options.js) " +
+        "$(location dist/extension/wasm-engine.js) " +
+        "$(location extension/_locales/en/messages.json) " +
+        "$(location extension/_locales/vi/messages.json) " +
+        "$(location extension/manifest.json) " +
+        "$(location extension/options.css) " +
+        "$(location extension/options.html) " +
+        "$(location extension/icons/icon-16.png) " +
+        "$(location extension/icons/icon-32.png) " +
+        "$(location extension/icons/icon-48.png) " +
+        "$(location extension/icons/icon-128.png)"
+    ),
+)
+
+alias(
+    name = "OKeyTreChromeOS",
+    actual = ":package_chromeos_extension",
+)
+
+genrule(
+    name = "gen_ime_controller_test_runner",
+    outs = ["run_ime_controller_test.sh"],
+    cmd = (
+        "printf '%s\\n' " +
+        "'#!/usr/bin/env bash' " +
+        "'set -euo pipefail' " +
+        "'WASM_REL=\"$$1\"' " +
+        "'TEST_REL=\"$$2\"' " +
+        "'NODE_EXEC=\"$$3\"' " +
+        "'if [[ \"$$NODE_EXEC\" != /* && -n \"$${TEST_SRCDIR:-}\" ]]; then' " +
+        "'  CANDIDATE=\"$$TEST_SRCDIR/$${NODE_EXEC#external/}\"' " +
+        "'  if [[ -x \"$$CANDIDATE\" ]]; then NODE_EXEC=\"$$CANDIDATE\"; fi' " +
+        "'fi' " +
+        "'export OKEYTRE_WASM_PATH=\"$$WASM_REL\"' " +
+        "'export OKEYTRE_EXT_DIR=\"chromeos/extension\"' " +
+        "'exec \"$$NODE_EXEC\" --test \"$$TEST_REL\"' > $@ && chmod +x $@"
+    ),
+)
+
+sh_test(
+    name = "ime-controller_test",
+    size = "small",
+    srcs = [":gen_ime_controller_test_runner"],
+    args = [
+        "$(rootpath :okeytre_engine_wasm)",
+        "$(rootpath dist/ime-controller_test.js)",
+        "$(NODE_PATH)",
+    ],
+    data = COMPILED_EXTENSION_JS + EXTENSION_STATIC_FILES + [
+        "dist/ime-controller_test.js",
+        "dist/package.json",
+        ":okeytre_engine_wasm",
+        "@rules_nodejs//nodejs:current_node_toolchain",
+    ],
+    toolchains = ["@rules_nodejs//nodejs:current_node_toolchain"],
+)
