@@ -54,6 +54,7 @@ cc_binary(
         "-sERROR_ON_UNDEFINED_SYMBOLS=1",
         "-sEXPORTED_FUNCTIONS=[" + ",".join(["'" + sym + "'" for sym in WASM_EXPORTS]) + "]",
     ],
+    tags = ["manual"],
     deps = [
         "//OKeyTre/ime/core:OKeyTreEngineLib",
     ],
