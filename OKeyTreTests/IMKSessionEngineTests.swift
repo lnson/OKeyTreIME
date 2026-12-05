@@ -188,13 +188,8 @@ struct IMKSessionEngineTests {
 
     @Test("IMKSessionEngine transforms Vietnamese, auto-restores English words, and preserves Return/Tab in standard clients")
     func standardClientTypingAndPassThroughReturnTab() {
-        var config = makeDefaultConfig(style: .telex)
-        let engine = IMKSessionEngine(
-            configurationProvider: { config },
-            onToggleVietnamese: {
-                config.style = (config.style == .off) ? .telex : .off
-            }
-        )
+        let config = makeDefaultConfig(style: .telex)
+        let engine = IMKSessionEngine(configurationProvider: { config })
         let client = MockIMKTextClient(bundleIdentifier: "com.apple.Notes")
 
         typeString("moojt window mowis cho user, tieengs vieetj! ", into: client, using: engine)
@@ -289,15 +284,10 @@ struct IMKSessionEngineTests {
         )
     }
 
-    @Test("IMKSessionEngine supports Dual-Shift raw-word restore and Dual-Command Off/On toggle without Accessibility")
-    func dualShiftAndDualCommandInIMKMode() {
-        var config = makeDefaultConfig(style: .telex)
-        let engine = IMKSessionEngine(
-            configurationProvider: { config },
-            onToggleVietnamese: {
-                config.style = (config.style == .off) ? .telex : .off
-            }
-        )
+    @Test("IMKSessionEngine supports Dual-Shift raw-word restore without Accessibility")
+    func dualShiftInIMKMode() {
+        let config = makeDefaultConfig(style: .telex)
+        let engine = IMKSessionEngine(configurationProvider: { config })
         let client = MockIMKTextClient(bundleIdentifier: "com.apple.Safari")
 
         typeString("tieengs", into: client, using: engine)
@@ -309,16 +299,6 @@ struct IMKSessionEngineTests {
         _ = engine.handleFlagsChanged(keyCode: KeyCodes.rightShiftKeyCode, flags: .maskShift, client: client)
         _ = engine.handleFlagsChanged(keyCode: KeyCodes.leftShiftKeyCode, flags: [], client: client)
         #expect(client.text == "tieengs")
-
-        // Left Command + Right Command toggles Off -> raw typing passes through untouched.
-        _ = engine.handleFlagsChanged(keyCode: KeyCodes.leftCommandKeyCode, flags: .maskCommand, client: client)
-        _ = engine.handleFlagsChanged(keyCode: KeyCodes.rightCommandKeyCode, flags: .maskCommand, client: client)
-        _ = engine.handleFlagsChanged(keyCode: KeyCodes.rightCommandKeyCode, flags: .maskCommand, client: client)
-        _ = engine.handleFlagsChanged(keyCode: KeyCodes.leftCommandKeyCode, flags: [], client: client)
-        #expect(config.style == .off)
-
-        typeString(" vieetj", into: client, using: engine)
-        #expect(client.text == "tieengs vieetj")
     }
 
     @Test("IMKSessionEngine Terminal fallback commits immediately on word boundaries and never holds whole lines in marked text")
@@ -381,7 +361,7 @@ struct IMKSessionEngineTests {
         #expect(titles.contains("Telex"))
         #expect(titles.contains("VNI"))
         #expect(titles.contains("VIQR"))
-        #expect(titles.contains("Off"))
+        #expect(!titles.contains("Off"))
         #expect(titles.contains("Auto-Restore Non-Vietnamese Words"))
         #expect(titles.contains("Enable Deep Integration"))
         #expect(titles.contains("Language"))

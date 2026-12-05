@@ -85,9 +85,7 @@ final class IMKSessionEngine {
 
     private let buffer: InputMethodBuffer
     private let configurationProvider: () -> Configuration
-    private let onToggleVietnamese: () -> Void
     private var dualShiftDetector = DualShiftDetector()
-    private var dualCommandDetector = DualCommandDetector()
 
     /// Holds ONLY the single active word when typing in Terminal fallback mode, committing
     /// immediately on every word boundary (Space, Return, Tab, punctuation).
@@ -119,13 +117,9 @@ final class IMKSessionEngine {
                 restoreInvalidWords: manager.restoreInvalidWords,
                 maxBufferSize: manager.maxBufferSize
             )
-        },
-        onToggleVietnamese: @escaping () -> Void = {
-            KeyTapManager.shared.toggleVietnameseEnabled()
         }
     ) {
         self.configurationProvider = configurationProvider
-        self.onToggleVietnamese = onToggleVietnamese
         let initial = configurationProvider()
         self.buffer = InputMethodBuffer(
             style: initial.style,
@@ -166,7 +160,7 @@ final class IMKSessionEngine {
         return flags
     }
 
-    func reset(committingTo client: IMKTextClientAdapter? = nil, includeCommand: Bool = false) {
+    func reset(committingTo client: IMKTextClientAdapter? = nil) {
         if let client {
             commitMarkedWordIfNeeded(to: client)
         } else {
@@ -174,9 +168,6 @@ final class IMKSessionEngine {
         }
         clearInFlightTracking()
         dualShiftDetector.reset()
-        if includeCommand {
-            dualCommandDetector.reset()
-        }
         buffer.reset()
     }
 
@@ -193,17 +184,7 @@ final class IMKSessionEngine {
         flags: CGEventFlags,
         client: IMKTextClientAdapter
     ) -> Bool {
-        if dualCommandDetector.shouldTriggerToggle(keyCode: keyCode, flags: flags) {
-            reset(committingTo: client)
-            onToggleVietnamese()
-            return false
-        }
-
-        let config = syncConfiguration()
-        guard config.style.isVietnameseEnabled else {
-            reset(committingTo: client)
-            return false
-        }
+        _ = syncConfiguration()
 
         if dualShiftDetector.shouldTriggerRestore(keyCode: keyCode, flags: flags) {
             let sel = client.selectedRange()
@@ -237,13 +218,7 @@ final class IMKSessionEngine {
         client: IMKTextClientAdapter
     ) -> Bool {
         _ = keyCode
-        dualCommandDetector.noteNonModifierKeyDown()
-
-        let config = syncConfiguration()
-        guard config.style.isVietnameseEnabled else {
-            reset(committingTo: client)
-            return false
-        }
+        _ = syncConfiguration()
 
         if !flags.contains(.maskShift) {
             dualShiftDetector.reset()

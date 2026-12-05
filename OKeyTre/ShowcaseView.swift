@@ -159,8 +159,6 @@ struct ShowcaseView: View {
     private static let logoImage: NSImage =
         NSImage(named: "AppIcon") ?? NSApplication.shared.applicationIconImage
 
-    private static let selectableStyles: [InputMethodStyle] = [.telex, .vni, .viqr]
-
     private var isFeatureUpdate: Bool {
         if case .featureUpdate = showcaseManager.presentationMode {
             return true
@@ -325,9 +323,9 @@ struct ShowcaseView: View {
                 detail: appLanguage.localized("showcase.card.toggle.desc")
             ) {
                 HStack(spacing: 5) {
-                    ShowcaseKeycap(text: "⌘ Left")
+                    ShowcaseKeycap(text: "⌃")
                     Text("+").foregroundStyle(.secondary)
-                    ShowcaseKeycap(text: "⌘ Right")
+                    ShowcaseKeycap(text: "Space")
                     Text("→").foregroundStyle(.secondary)
                     ShowcaseResultPill(text: appLanguage.localized("showcase.card.toggle.result"))
                 }
@@ -350,9 +348,9 @@ struct ShowcaseView: View {
                     .padding(.vertical, 2)
                     .background(
                         Capsule()
-                            .fill(keyTapManager.isVietnameseEnabled ? Color.accentColor.opacity(0.14) : Color.secondary.opacity(0.14))
+                            .fill(Color.accentColor.opacity(0.14))
                     )
-                    .foregroundStyle(keyTapManager.isVietnameseEnabled ? Color.accentColor : .secondary)
+                    .foregroundStyle(Color.accentColor)
             }
 
             TextField(
@@ -373,16 +371,9 @@ struct ShowcaseView: View {
 
                 Picker(
                     appLanguage.localized("menu.input_style"),
-                    selection: Binding(
-                        get: {
-                            keyTapManager.inputMethodStyle == .off ? .telex : keyTapManager.inputMethodStyle
-                        },
-                        set: { newStyle in
-                            keyTapManager.setInputMethodStyle(newStyle)
-                        }
-                    )
+                    selection: keyTapManager.styleBinding
                 ) {
-                    ForEach(Self.selectableStyles) { style in
+                    ForEach(InputMethodStyle.allCases) { style in
                         Text(style.displayName(in: appLanguage)).tag(style)
                     }
                 }

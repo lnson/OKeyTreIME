@@ -1,6 +1,5 @@
 /* Input Menu (`[OKT]`) */
 "menu.input_style" = "Input Method";
-"menu.input_style.off" = "Off";
 "menu.restore_invalid_words" = "Auto-Restore Non-Vietnamese Words";
 "menu.deep_integration" = "Enable Deep Integration";
 "menu.update_available.title" = "✨ New Version Available: %@";
@@ -30,7 +29,7 @@
 
 /* General & Update Settings */
 "settings.general.system.header" = "System";
-"settings.general.input_style.description" = "Press Left ⌘ + Right ⌘ simultaneously to quickly toggle between Off and your active input method.";
+"settings.general.input_style.description" = "Choose between Telex, VNI, and VIQR. Press Control + Space (or 🌐) to switch between English and ÔKêyTre.";
 "settings.general.deep_integration.title" = "Deep Integration";
 "settings.general.deep_integration.description" = "Enable full Vietnamese typing support in the Terminal app (including arrow keys and command-line editing) and underline-free typing across macOS.";
 "settings.general.language.description" = "Choose the display language for menus and settings.";
@@ -86,9 +85,9 @@
 "showcase.card.auto_restore.desc" = "Words impossible in Vietnamese revert to raw characters automatically on Space or punctuation.";
 "showcase.card.dual_shift.title" = "Instant raw-word restore";
 "showcase.card.dual_shift.desc" = "Press both Shift keys together (mid-word or right after Space) to restore raw characters.";
-"showcase.card.toggle.title" = "Quick on/off toggle";
-"showcase.card.toggle.desc" = "Press both Command keys together to switch between Off and your active input style.";
-"showcase.card.toggle.result" = "Off / On";
+"showcase.card.toggle.title" = "Switch input source";
+"showcase.card.toggle.desc" = "Press Control + Space (or 🌐) to switch between English and ÔKêyTre in the macOS menu bar.";
+"showcase.card.toggle.result" = "ABC / ÔKT";
 "showcase.practice.label" = "Try typing right here";
 "showcase.practice.placeholder" = "Try typing: tieengs vieetj cho user...";
 "showcase.action.get_started" = "Get Started";

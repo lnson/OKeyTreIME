@@ -8,17 +8,13 @@
 import Foundation
 import CoreGraphics
 
-/// Supported Vietnamese input method styles (plus `.off` to pass keystrokes through untouched).
+/// Supported Vietnamese input method styles.
 enum InputMethodStyle: String, CaseIterable, Identifiable {
-    case off, telex, vni, viqr
+    case telex, vni, viqr
 
     var id: String { rawValue }
 
-    var isVietnameseEnabled: Bool {
-        self != .off
-    }
-
-    func displayName(in language: AppLanguage) -> String {
+    func displayName(in _: AppLanguage) -> String {
         switch self {
         case .telex:
             return "Telex"
@@ -26,14 +22,12 @@ enum InputMethodStyle: String, CaseIterable, Identifiable {
             return "VNI"
         case .viqr:
             return "VIQR"
-        case .off:
-            return language.localized("menu.input_style.off")
         }
     }
 
     fileprivate var cStyle: OKTInputMethodStyle {
         switch self {
-        case .telex, .off:
+        case .telex:
             return OKT_STYLE_TELEX
         case .vni:
             return OKT_STYLE_VNI
@@ -51,8 +45,6 @@ final class InputMethodBuffer {
 
     /// UserDefaults key controlling the selected input method style (`InputMethodStyle.rawValue`).
     static let inputMethodDefaultsKey = "inputMethodStyle"
-    /// UserDefaults key remembering the last active non-`.off` style for `Left ⌘ + Right ⌘` toggling.
-    static let lastActiveStyleDefaultsKey = "lastActiveInputMethodStyle"
     /// UserDefaults key controlling modern Vietnamese tone placement (`oà, oé, uý` vs `òa, óe, úy`).
     static let modernToneDefaultsKey = "modernTone"
     /// Default setting for modern Vietnamese tone placement (`oà, oé, uý`).
@@ -81,11 +73,7 @@ final class InputMethodBuffer {
 
     var style: InputMethodStyle {
         didSet {
-            if style == .off {
-                reset()
-            } else {
-                okeytre_buffer_set_style(rawBuffer, style.cStyle)
-            }
+            okeytre_buffer_set_style(rawBuffer, style.cStyle)
         }
     }
 
@@ -213,8 +201,7 @@ final class InputMethodBuffer {
 
     @discardableResult
     func restoreCurrentWord() -> Action? {
-        guard style.isVietnameseEnabled else { return nil }
-        return Self.decodeAction { outBuf, backspaceCount, outLen in
+        Self.decodeAction { outBuf, backspaceCount, outLen in
             okeytre_buffer_restore_current_word(
                 rawBuffer,
                 &backspaceCount,
@@ -227,7 +214,6 @@ final class InputMethodBuffer {
 
     @discardableResult
     func handleInput(_ input: UnsafeBufferPointer<UniChar>, flags: CGEventFlags = []) -> Action? {
-        guard style.isVietnameseEnabled else { return nil }
         if flags.intersection(.disruptingModifiers).isEmpty {
             seedCaretIfNeeded()
         }

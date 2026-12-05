@@ -18,17 +18,17 @@ final class OKeyTreIMKController: IMKInputController {
             textClient.overrideKeyboard(withKeyboardNamed: Self.usKeyboardLayoutID)
         }
         InputSourceManager.shared.noteIMKControllerActivated(self)
-        KeyTapManager.shared.resetTypingState(includeCommand: true)
-        sessionEngine.reset(includeCommand: true)
+        KeyTapManager.shared.resetTypingState()
+        sessionEngine.reset()
     }
 
     override func deactivateServer(_ sender: Any!) {
         if let textClient = Self.wrapClient(sender) {
-            sessionEngine.reset(committingTo: textClient, includeCommand: true)
+            sessionEngine.reset(committingTo: textClient)
         } else {
-            sessionEngine.reset(includeCommand: true)
+            sessionEngine.reset()
         }
-        KeyTapManager.shared.resetTypingState(includeCommand: true)
+        KeyTapManager.shared.resetTypingState()
         InputSourceManager.shared.noteIMKControllerDeactivated(self)
         super.deactivateServer(sender)
     }
@@ -60,7 +60,7 @@ final class OKeyTreIMKController: IMKInputController {
         // leftover IMK marked text and pass events straight through with zero underline.
         if KeyTapManager.shared.isHandlingEventsInTapMode {
             if sessionEngine.hasMarkedWord, let textClient = Self.wrapClient(sender) {
-                sessionEngine.reset(committingTo: textClient, includeCommand: true)
+                sessionEngine.reset(committingTo: textClient)
             }
             return false
         }
@@ -168,7 +168,7 @@ final class OKeyTreIMKController: IMKInputController {
             menu.addItem(.separator())
         }
 
-        for style in [InputMethodStyle.telex, .vni, .viqr, .off] {
+        for style in InputMethodStyle.allCases {
             menu.addItem(
                 makeCommandItem(
                     title: style.displayName(in: language),

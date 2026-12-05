@@ -1,6 +1,5 @@
 /* Input Menu (`[OKT]`) */
 "menu.input_style" = "Kiểu gõ";
-"menu.input_style.off" = "Tắt";
 "menu.restore_invalid_words" = "Tự động khôi phục từ không phải tiếng Việt";
 "menu.deep_integration" = "Bật tích hợp sâu";
 "menu.update_available.title" = "✨ Đã có phiên bản mới: %@";
@@ -30,7 +29,7 @@
 
 /* General & Update Settings */
 "settings.general.system.header" = "Hệ thống";
-"settings.general.input_style.description" = "Nhấn đồng thời ⌘ Trái + ⌘ Phải để chuyển nhanh giữa Tắt và kiểu gõ đang dùng.";
+"settings.general.input_style.description" = "Chọn giữa Telex, VNI và VIQR. Nhấn Control + Space (hoặc 🌐) để chuyển giữa tiếng Anh và ÔKêyTre.";
 "settings.general.deep_integration.title" = "Tích hợp sâu";
 "settings.general.deep_integration.description" = "Hỗ trợ gõ tiếng Việt trọn vẹn trong ứng dụng Terminal (kể cả phím mũi tên và sửa dòng lệnh) cùng trải nghiệm gõ không gạch chân trên toàn macOS.";
 "settings.general.language.description" = "Chọn ngôn ngữ hiển thị cho thanh menu và cửa sổ cài đặt.";
@@ -86,9 +85,9 @@
 "showcase.card.auto_restore.desc" = "Tự động trả từ không phải tiếng Việt về ký tự gốc ngay khi nhấn dấu cách hoặc dấu câu.";
 "showcase.card.dual_shift.title" = "Khôi phục từ gốc tức thì";
 "showcase.card.dual_shift.desc" = "Nhấn đồng thời hai phím Shift (trong lúc gõ hoặc ngay sau dấu cách) để trả về từ gốc.";
-"showcase.card.toggle.title" = "Bật / tắt nhanh bộ gõ";
-"showcase.card.toggle.desc" = "Nhấn đồng thời hai phím Command để chuyển nhanh giữa Tắt và kiểu gõ đang chọn.";
-"showcase.card.toggle.result" = "Tắt / Bật";
+"showcase.card.toggle.title" = "Chuyển nguồn nhập";
+"showcase.card.toggle.desc" = "Nhấn Control + Space (hoặc 🌐) để chuyển giữa tiếng Anh và ÔKêyTre trên thanh menu macOS.";
+"showcase.card.toggle.result" = "ABC / ÔKT";
 "showcase.practice.label" = "Gõ thử ngay tại đây";
 "showcase.practice.placeholder" = "Thử gõ: tieengs vieetj cho user...";
 "showcase.action.get_started" = "Bắt đầu sử dụng";

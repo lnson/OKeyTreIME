@@ -15,7 +15,6 @@ enum LegacySettingsMigrator {
 
     private nonisolated static let migratedKeys: [String] = [
         InputMethodBuffer.inputMethodDefaultsKey,
-        InputMethodBuffer.lastActiveStyleDefaultsKey,
         InputMethodBuffer.modernToneDefaultsKey,
         InputMethodBuffer.uoHornDefaultsKey,
         InputMethodBuffer.ngToNghDefaultsKey,
