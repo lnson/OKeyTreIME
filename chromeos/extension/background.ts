@@ -115,12 +115,8 @@ function buildMenuItems(
   ];
 }
 
-async function refreshBadgeAndMenu(settings: ImeSettings): Promise<void> {
+async function refreshImeMenu(settings: ImeSettings): Promise<void> {
   const chromeGlobal = chrome as Partial<typeof chrome>;
-  if (chromeGlobal.action) {
-    void chrome.action.setBadgeText({ text: "VI" });
-    void chrome.action.setBadgeBackgroundColor({ color: "#134b3f" });
-  }
   if (chromeGlobal.input?.ime && activeEngineId) {
     const lang = settings.uiLang === "en" ? "en" : "vi";
     const catalog = await loadLocaleCatalog(lang);
@@ -135,20 +131,6 @@ async function refreshBadgeAndMenu(settings: ImeSettings): Promise<void> {
     );
   }
 }
-
-const initPromise: Promise<ChromeOsImeController> = (async () => {
-  const [wasmResponse, storedSettings] = await Promise.all([
-    fetch(chrome.runtime.getURL("okeytre_engine.wasm")),
-    loadStoredSettings(),
-  ]);
-  const engine = await OKeyTreWasmEngine.instantiate(wasmResponse);
-  controller = new ChromeOsImeController(engine, storedSettings, (updated) => {
-    void saveStoredSettings(updated);
-    void refreshBadgeAndMenu(updated);
-  });
-  await refreshBadgeAndMenu(controller.settings);
-  return controller;
-})();
 
 function enqueueImeEdit(
   engineID: string,
@@ -234,23 +216,39 @@ function enqueueImeEdit(
   return editChain;
 }
 
-chrome.storage.onChanged.addListener((changes, areaName) => {
-  const updated = changes[STORAGE_KEY]?.newValue as
-    | Partial<ImeSettings>
-    | undefined;
-  if (areaName === "local" && updated && controller) {
-    controller.applySettings(updated, false);
-    void refreshBadgeAndMenu(controller.settings);
-  }
-});
-
 const chromeGlobal = chrome as Partial<typeof chrome>;
+// Only initialize Wasm and IME listeners on ChromeOS where `chrome.input.ime` exists.
+// If Chrome Sync installs the extension on macOS/Windows/Linux Chrome, stay completely dormant.
 if (chromeGlobal.input?.ime) {
+  const initPromise: Promise<ChromeOsImeController> = (async () => {
+    const [wasmResponse, storedSettings] = await Promise.all([
+      fetch(chrome.runtime.getURL("okeytre_engine.wasm")),
+      loadStoredSettings(),
+    ]);
+    const engine = await OKeyTreWasmEngine.instantiate(wasmResponse);
+    controller = new ChromeOsImeController(engine, storedSettings, (updated) => {
+      void saveStoredSettings(updated);
+      void refreshImeMenu(updated);
+    });
+    await refreshImeMenu(controller.settings);
+    return controller;
+  })();
+
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    const updated = changes[STORAGE_KEY]?.newValue as
+      | Partial<ImeSettings>
+      | undefined;
+    if (areaName === "local" && updated && controller) {
+      controller.applySettings(updated, false);
+      void refreshImeMenu(controller.settings);
+    }
+  });
+
   chrome.input.ime.onActivate.addListener((engineID) => {
     activeEngineId = engineID || ENGINE_ID;
     void initPromise.then((ctrl) => {
       ctrl.onReset();
-      void refreshBadgeAndMenu(ctrl.settings);
+      void refreshImeMenu(ctrl.settings);
     });
   });
 

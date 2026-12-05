@@ -433,7 +433,33 @@ if [[ "$DO_UPLOAD_CWS" -eq 1 ]]; then
 
   UPLOAD_URL="${CWS_API_BASE}/upload/v2/publishers/${CWS_PUBLISHER_ID}/items/${CWS_ITEM_ID}:upload"
   STATUS_URL="${CWS_API_BASE}/v2/publishers/${CWS_PUBLISHER_ID}/items/${CWS_ITEM_ID}:fetchStatus"
+  CANCEL_URL="${CWS_API_BASE}/v2/publishers/${CWS_PUBLISHER_ID}/items/${CWS_ITEM_ID}:cancelSubmission"
   PUBLISH_URL="${CWS_API_BASE}/v2/publishers/${CWS_PUBLISHER_ID}/items/${CWS_ITEM_ID}:publish"
+
+  PRE_STATUS="$(curl -fsSL -H "Authorization: Bearer ${ACCESS_TOKEN}" "$STATUS_URL")"
+  PENDING_STATE="$(python3 -c '
+import json, sys
+data = json.loads(sys.stdin.read())
+sub = data.get("submittedItemRevisionStatus") or {}
+print(sub.get("state", ""))
+' <<<"$PRE_STATUS")"
+  if [[ "$PENDING_STATE" == "PENDING_REVIEW" ]]; then
+    echo "==> Cancelling existing PENDING_REVIEW submission before uploading v${VERSION}..."
+    CANCEL_RESP="$(curl -sS -X POST "$CANCEL_URL" \
+      -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+      -H "Content-Type: application/json" \
+      -d '{}')"
+    python3 -c '
+import json, sys
+raw = sys.stdin.read().strip()
+if raw:
+    data = json.loads(raw)
+    if "error" in data:
+        sys.stderr.write(f"Chrome Web Store cancelSubmission error:\n{json.dumps(data, indent=2)}\n")
+        sys.exit(1)
+' <<<"$CANCEL_RESP"
+    echo "✅ Cancelled previous pending submission."
+  fi
 
   echo "==> Uploading $(basename "$VERSIONED_ZIP") to Chrome Web Store (item ${CWS_ITEM_ID})..."
   UPLOAD_RESP="$(curl -sS -X POST "$UPLOAD_URL" \
@@ -484,8 +510,8 @@ data = json.loads(raw)
 if "error" in data:
     sys.stderr.write(f"Chrome Web Store publish error:\n{json.dumps(data, indent=2)}\n")
     sys.exit(1)
-    state = data.get("state", "SUBMITTED")
-    print(f"    State: {state}")
+state = data.get("state", "SUBMITTED")
+print(f"    State: {state}")
 ' <<<"$PUBLISH_RESP"
     echo "✅ Submitted v${VERSION} to Chrome Web Store!"
   fi

@@ -11,10 +11,6 @@
     "message": "Fast, lightweight Vietnamese input method (Telex, VNI, VIQR) with English auto-restore and smart cursor editing for ChromeOS.",
     "description": "Extension summary shown in Chrome Web Store (max 132 chars)."
   },
-  "actionTitle": {
-    "message": "ÔKêyTre Settings",
-    "description": "Tooltip for toolbar icon."
-  },
   "imeName": {
     "message": "OKeyTre",
     "description": "Input method name in ChromeOS Keyboard and inputs settings."

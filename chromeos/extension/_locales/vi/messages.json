@@ -11,10 +11,6 @@
     "message": "Bộ gõ tiếng Việt nhanh, gọn nhẹ cho ChromeOS (Telex, VNI, VIQR), tự khôi phục từ tiếng Anh và sửa dấu thông minh tại con trỏ.",
     "description": "Extension summary shown in Chrome Web Store (max 132 chars)."
   },
-  "actionTitle": {
-    "message": "Cài đặt ÔKêyTre",
-    "description": "Tooltip for toolbar icon."
-  },
   "imeName": {
     "message": "OKeyTre",
     "description": "Input method name in ChromeOS Keyboard and inputs settings."

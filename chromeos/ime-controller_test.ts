@@ -452,12 +452,23 @@ void test("Chrome i18n _locales catalogs and manifest placeholders are valid", a
 
   const manifest = JSON.parse(manifestRaw) as {
     default_locale?: string;
-    input_components?: Array<{ language?: string[]; layouts?: string[] }>;
+    action?: unknown;
+    options_page?: string;
+    input_components?: Array<{
+      language?: string[];
+      layouts?: string[];
+      options_page?: string;
+    }>;
   };
   const en = JSON.parse(enRaw) as Record<string, { message: string }>;
   const vi = JSON.parse(viRaw) as Record<string, { message: string }>;
 
   assert.equal(manifest.default_locale, "en");
+  // Pure ChromeOS IME: no browser toolbar `action` button on macOS/Windows/ChromeOS,
+  // while keeping `options_page` wired for ChromeOS Input Settings and shelf menu.
+  assert.equal("action" in manifest, false);
+  assert.equal(manifest.options_page, "options.html");
+  assert.equal(manifest.input_components?.[0]?.options_page, "options.html");
   // Primary language must be solely ["vi"] so ChromeOS's shelf indicator shows "VI" rather than "EN".
   assert.deepEqual(manifest.input_components?.[0]?.language, ["vi"]);
   assert.deepEqual(manifest.input_components?.[0]?.layouts, ["us"]);

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 // Ambient TypeScript declarations for Chrome Extension Manifest V3 APIs
-// (`chrome.input.ime`, `chrome.storage`, `chrome.action`, `chrome.runtime`)
+// (`chrome.input.ime`, `chrome.storage`, `chrome.i18n`, `chrome.runtime`)
 // used by the ÔKêyTre ChromeOS input method extension.
 
 declare namespace chrome {
@@ -33,27 +33,6 @@ declare namespace chrome {
     function getAcceptLanguages(
       callback?: (languages: string[]) => void
     ): Promise<string[]>;
-  }
-
-  namespace action {
-    interface BadgeTextDetails {
-      text: string;
-      tabId?: number;
-    }
-
-    interface BadgeBackgroundColorDetails {
-      color: string | [number, number, number, number];
-      tabId?: number;
-    }
-
-    function setBadgeText(
-      details: BadgeTextDetails,
-      callback?: () => void
-    ): Promise<void>;
-    function setBadgeBackgroundColor(
-      details: BadgeBackgroundColorDetails,
-      callback?: () => void
-    ): Promise<void>;
   }
 
   namespace storage {
