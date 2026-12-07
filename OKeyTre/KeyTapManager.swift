@@ -110,13 +110,23 @@ final class KeyTapManager: ObservableObject {
     @Published private(set) var restoreInvalidWords: Bool
     @Published private(set) var isTapModeEnabled: Bool
 
-    /// True when the `CGEventTap` port is installed, Tap Mode is enabled, and macOS Secure Event
-    /// Input is NOT active (meaning `WindowServer` actually delivers keystrokes to our `CGEventTap`
-    /// so `OKeyTreIMKController` should pass events straight through without `setMarkedText`).
+    /// True when the `CGEventTap` port is installed, Tap Mode is enabled, macOS Secure Event
+    /// Input is NOT active, and the active `InputMethodKit` client does not require direct
+    /// `IMKTextInput` replacement (such as Spotlight).
     var isHandlingEventsInTapMode: Bool {
-        isTapModeEnabled
-            && portBox.isInstalled
-            && !IsSecureEventInputEnabled()
+        shouldHandleEventsInTapMode()
+    }
+
+    func shouldHandleEventsInTapMode(clientBundleIdentifier: String? = nil) -> Bool {
+        guard isTapModeEnabled,
+              portBox.isInstalled,
+              !IsSecureEventInputEnabled() else {
+            return false
+        }
+        if let clientBundleIdentifier {
+            return !InputSourceManager.shouldBypassTapMode(forClientBundleID: clientBundleIdentifier)
+        }
+        return !InputSourceManager.shared.isTapModeBypassedForActiveClient
     }
 
     /// True only when ÔKêyTre is the active macOS Input Source.
@@ -294,11 +304,16 @@ final class KeyTapManager: ObservableObject {
             object: nil,
             queue: .main
         ) { [weak self] notification in
+            let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            InputSourceManager.shared.noteWorkspaceApplicationStateChanged(
+                bundleIdentifier: app?.bundleIdentifier,
+                terminated: false
+            )
             self?.resetTypingState()
             InputSourceManager.shared.updateCurrentSource()
             guard self?.isTapModeEnabled == true,
                   PermissionManager.shared.isAccessibilityGranted else { return }
-            if let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication {
+            if let app {
                 CaretTextReader.enableEnhancedUserInterfaceAsync(for: app.processIdentifier)
             }
         }
@@ -308,6 +323,10 @@ final class KeyTapManager: ObservableObject {
             queue: .main
         ) { notification in
             if let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication {
+                InputSourceManager.shared.noteWorkspaceApplicationStateChanged(
+                    bundleIdentifier: app.bundleIdentifier,
+                    terminated: true
+                )
                 CaretTextReader.handleAppTerminated(pid: app.processIdentifier)
             }
         }
@@ -397,6 +416,11 @@ final class KeyTapManager: ObservableObject {
         }
 
         if event.getIntegerValueField(.eventSourceUserData) == magicTag {
+            return Unmanaged.passUnretained(event)
+        }
+
+        if InputSourceManager.shared.isTapModeBypassedForActiveClient {
+            resetTypingState()
             return Unmanaged.passUnretained(event)
         }
 

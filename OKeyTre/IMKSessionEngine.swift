@@ -101,6 +101,11 @@ final class IMKSessionEngine {
     /// keystrokes are still queued behind an earlier commit.
     private var anchorTailUTF16: [UniChar] = []
 
+    /// Expected UTF-16 caret location in standard `IMKTextInput` clients after our latest
+    /// pass-through keystroke or `insertText` commit, allowing spurious `commitComposition` calls
+    /// (e.g. Spotlight refreshing completions after a pause) to preserve active word history.
+    private var lastKnownClientCaretLocation: Int?
+
     var hasMarkedWord: Bool {
         !markedWordUTF16.isEmpty
     }
@@ -169,6 +174,25 @@ final class IMKSessionEngine {
         clearInFlightTracking()
         dualShiftDetector.reset()
         buffer.reset()
+    }
+
+    /// Handles `IMKInputController.commitComposition(_:)`. Commits and resets any Terminal marked
+    /// word, or resets standard clients when the caret/prefix diverged (such as a mouse click into
+    /// another word), while preserving the active word buffer if the client merely refreshed inline
+    /// autocomplete suggestions at the same caret location (e.g. Spotlight after a 1-second pause).
+    func handleCommitComposition(client: IMKTextClientAdapter) {
+        if hasMarkedWord {
+            reset(committingTo: client)
+            return
+        }
+        let sel = client.selectedRange()
+        if let expectedCaret = lastKnownClientCaretLocation,
+           sel.location != NSNotFound,
+           sel.location == expectedCaret,
+           clientPrefixStillMatchesExpectedTail(in: client, caretLocation: sel.location) {
+            return
+        }
+        reset(committingTo: client)
     }
 
     func commitMarkedWordIfNeeded(to client: IMKTextClientAdapter) {
@@ -346,7 +370,7 @@ final class IMKSessionEngine {
 
         let firstUnit = units[0]
         guard let action else {
-            recordPassThroughUnits(units)
+            recordPassThroughUnits(units, caretRange: selectedRange)
             return false
         }
 
@@ -386,6 +410,7 @@ final class IMKSessionEngine {
     private func clearInFlightTracking() {
         inFlightPassThroughUTF16.removeAll()
         anchorTailUTF16.removeAll()
+        lastKnownClientCaretLocation = nil
     }
 
     private func commitClientInsert(
@@ -396,6 +421,11 @@ final class IMKSessionEngine {
         inFlightPassThroughUTF16.removeAll()
         let committedUnits = Array(text.precomposedStringWithCanonicalMapping.utf16)
         anchorTailUTF16 = Array(committedUnits.suffix(4))
+        if replacementRange.location != NSNotFound {
+            lastKnownClientCaretLocation = replacementRange.location + committedUnits.count
+        } else {
+            lastKnownClientCaretLocation = nil
+        }
         client.insertText(text, replacementRange: replacementRange)
     }
 
@@ -416,10 +446,9 @@ final class IMKSessionEngine {
         )
     }
 
-    private func recordPassThroughUnits(_ units: [UniChar]) {
+    private func recordPassThroughUnits(_ units: [UniChar], caretRange: NSRange) {
         guard units.count == 1 else {
-            inFlightPassThroughUTF16.removeAll()
-            anchorTailUTF16.removeAll()
+            clearInFlightTracking()
             return
         }
         let ch = units[0]
@@ -428,6 +457,13 @@ final class IMKSessionEngine {
                 inFlightPassThroughUTF16.removeLast()
             } else {
                 anchorTailUTF16.removeAll()
+            }
+            if caretRange.length > 0 {
+                lastKnownClientCaretLocation = caretRange.location
+            } else if let loc = lastKnownClientCaretLocation, loc > 0 {
+                lastKnownClientCaretLocation = loc - 1
+            } else if caretRange.location != NSNotFound, caretRange.location > 0 {
+                lastKnownClientCaretLocation = caretRange.location - 1
             }
             return
         }
@@ -444,16 +480,42 @@ final class IMKSessionEngine {
                 }
                 inFlightPassThroughUTF16.removeFirst(overflow)
             }
+            if let loc = lastKnownClientCaretLocation {
+                lastKnownClientCaretLocation = loc + 1
+            } else if caretRange.location != NSNotFound {
+                lastKnownClientCaretLocation = caretRange.location + 1
+            }
         } else {
-            inFlightPassThroughUTF16.removeAll()
-            anchorTailUTF16.removeAll()
+            clearInFlightTracking()
         }
     }
 
+    private func clientPrefixStillMatchesExpectedTail(
+        in client: IMKTextClientAdapter,
+        caretLocation: Int
+    ) -> Bool {
+        let expectedTail = anchorTailUTF16 + inFlightPassThroughUTF16
+        guard !expectedTail.isEmpty, caretLocation >= expectedTail.count else {
+            return false
+        }
+        let lookback = min(caretLocation, expectedTail.count * 3 + 4)
+        guard let rawPrefix = client.attributedSubstring(
+            from: NSRange(location: caretLocation - lookback, length: lookback)
+        )?.string else {
+            return false
+        }
+        let prefixUnits = Array(rawPrefix.precomposedStringWithCanonicalMapping.utf16)
+        return Self.suffixMatches(prefixUnits: prefixUnits, expectedPrefix: expectedTail[...])
+    }
+
     private func seedSurroundingText(from client: IMKTextClientAdapter, caretRange: NSRange) {
+        // Allow `caretRange.length > 0` as well so inline-autocomplete suffix selections
+        // (e.g. Spotlight or browser address bars highlighting `tho[mas]` at `{location: 3, length: 3}`)
+        // still seed the typed prefix `"tho"` immediately before `caretRange.location`.
+        // Whole-field selections (`location == 0`) and whole-word selections after a boundary
+        // (`"hello [world]"`, where a space precedes `location`) naturally yield an empty prefix.
         guard caretRange.location != NSNotFound,
-              caretRange.location > 0,
-              caretRange.length == 0 else {
+              caretRange.location > 0 else {
             return
         }
         let lookbackLen = min(caretRange.location, 32)
@@ -466,6 +528,7 @@ final class IMKSessionEngine {
         let normalized = rawSubstring.precomposedStringWithCanonicalMapping
         let utf16Units = Array(normalized.utf16)
         anchorTailUTF16 = Array(utf16Units.suffix(4))
+        lastKnownClientCaretLocation = caretRange.location
         var wordStart = utf16Units.count
         while wordStart > 0 && !okeytre_is_word_boundary(utf16Units[wordStart - 1]) {
             wordStart -= 1

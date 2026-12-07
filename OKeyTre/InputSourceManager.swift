@@ -20,9 +20,25 @@ final class InputSourceManager: ObservableObject {
 
     private var lastCheckedSource: TISInputSource?
     private var activeControllerIDs: Set<ObjectIdentifier> = []
+    private var activeControllerClientBundleIDs: [ObjectIdentifier: String] = [:]
+    private(set) var isTapModeBypassedForActiveClient: Bool = false
     private var cocoaSelectionObserver: NSObjectProtocol?
     private var workspaceLaunchObserver: NSObjectProtocol?
     private var lastSelfHealAttemptAt: Date = .distantPast
+
+    /// Clients whose custom search-field `deleteBackward:` completion handlers intercept synthetic
+    /// `CGEvent` Backspaces after async completions load (e.g. `SpotlightUIInternal.SearchField`),
+    /// and therefore must always use atomic `IMKTextInput.insertText(_:replacementRange:)` even
+    /// when Deep Integration (`CGEventTap`) is enabled.
+    nonisolated static let tapModeBypassClientBundleIDs: Set<String> = [
+        "com.apple.Spotlight",
+        "com.apple.campo",
+    ]
+
+    nonisolated static func shouldBypassTapMode(forClientBundleID bundleID: String?) -> Bool {
+        guard let bundleID else { return false }
+        return tapModeBypassClientBundleIDs.contains(bundleID)
+    }
 
     private nonisolated static let settingsAppBundleIDs: Set<String> = [
         "com.apple.systempreferences",
@@ -77,8 +93,13 @@ final class InputSourceManager: ObservableObject {
             || lower.contains("english")
     }
 
-    func noteIMKControllerActivated(_ controller: AnyObject) {
-        activeControllerIDs.insert(ObjectIdentifier(controller))
+    func noteIMKControllerActivated(
+        _ controller: AnyObject,
+        clientBundleIdentifier: String? = nil
+    ) {
+        let id = ObjectIdentifier(controller)
+        activeControllerIDs.insert(id)
+        recordActiveIMKClient(controllerID: id, clientBundleIdentifier: clientBundleIdentifier)
         lastCheckedSource = nil
         updateCurrentSource()
         // Check asynchronously on the next run-loop turn so `activateServer(_:)` returns
@@ -88,8 +109,61 @@ final class InputSourceManager: ObservableObject {
         }
     }
 
+    func noteIMKClientEvent(controller: AnyObject, clientBundleIdentifier: String?) {
+        let id = ObjectIdentifier(controller)
+        let bypass = Self.shouldBypassTapMode(forClientBundleID: clientBundleIdentifier)
+        if activeControllerClientBundleIDs[id] == clientBundleIdentifier,
+           isTapModeBypassedForActiveClient == bypass {
+            return
+        }
+        activeControllerIDs.insert(id)
+        recordActiveIMKClient(controllerID: id, clientBundleIdentifier: clientBundleIdentifier)
+    }
+
+    func noteWorkspaceApplicationStateChanged(bundleIdentifier: String?, terminated: Bool = false) {
+        if terminated {
+            guard Self.shouldBypassTapMode(forClientBundleID: bundleIdentifier) else { return }
+        } else if Self.shouldBypassTapMode(forClientBundleID: bundleIdentifier) {
+            return
+        }
+        if isTapModeBypassedForActiveClient || !activeControllerClientBundleIDs.isEmpty {
+            activeControllerClientBundleIDs = activeControllerClientBundleIDs.filter {
+                !Self.shouldBypassTapMode(forClientBundleID: $0.value)
+            }
+            isTapModeBypassedForActiveClient = false
+        }
+    }
+
+    private func recordActiveIMKClient(
+        controllerID: ObjectIdentifier,
+        clientBundleIdentifier: String?
+    ) {
+        if let clientBundleIdentifier {
+            if Self.shouldBypassTapMode(forClientBundleID: clientBundleIdentifier) {
+                activeControllerClientBundleIDs[controllerID] = clientBundleIdentifier
+                isTapModeBypassedForActiveClient = true
+            } else {
+                activeControllerClientBundleIDs = activeControllerClientBundleIDs.filter {
+                    !Self.shouldBypassTapMode(forClientBundleID: $0.value)
+                }
+                activeControllerClientBundleIDs[controllerID] = clientBundleIdentifier
+                isTapModeBypassedForActiveClient = false
+            }
+        } else {
+            activeControllerClientBundleIDs.removeValue(forKey: controllerID)
+            isTapModeBypassedForActiveClient = activeControllerClientBundleIDs.values.contains {
+                Self.shouldBypassTapMode(forClientBundleID: $0)
+            }
+        }
+    }
+
     func noteIMKControllerDeactivated(_ controller: AnyObject) {
-        activeControllerIDs.remove(ObjectIdentifier(controller))
+        let id = ObjectIdentifier(controller)
+        activeControllerIDs.remove(id)
+        activeControllerClientBundleIDs.removeValue(forKey: id)
+        isTapModeBypassedForActiveClient = activeControllerClientBundleIDs.values.contains {
+            Self.shouldBypassTapMode(forClientBundleID: $0)
+        }
         lastCheckedSource = nil
         updateCurrentSource()
     }

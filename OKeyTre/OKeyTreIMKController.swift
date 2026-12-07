@@ -14,10 +14,14 @@ final class OKeyTreIMKController: IMKInputController {
 
     override func activateServer(_ sender: Any!) {
         super.activateServer(sender)
-        if let textClient = Self.wrapClient(sender) {
+        let textClient = Self.wrapClient(sender)
+        if let textClient {
             textClient.overrideKeyboard(withKeyboardNamed: Self.usKeyboardLayoutID)
         }
-        InputSourceManager.shared.noteIMKControllerActivated(self)
+        InputSourceManager.shared.noteIMKControllerActivated(
+            self,
+            clientBundleIdentifier: textClient?.bundleIdentifier
+        )
         KeyTapManager.shared.resetTypingState()
         sessionEngine.reset()
     }
@@ -35,7 +39,7 @@ final class OKeyTreIMKController: IMKInputController {
 
     override func commitComposition(_ sender: Any!) {
         if let textClient = Self.wrapClient(sender) {
-            sessionEngine.reset(committingTo: textClient)
+            sessionEngine.handleCommitComposition(client: textClient)
         } else {
             sessionEngine.reset()
         }
@@ -53,19 +57,24 @@ final class OKeyTreIMKController: IMKInputController {
     }
 
     override func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
-        guard let event else { return false }
-
-        // When Tap Mode (`CGEventTap`) is actively handling keystrokes upstream in `WindowServer`
-        // (Accessibility granted, Tap Mode enabled, and `Secure Event Input` off), flush any
-        // leftover IMK marked text and pass events straight through with zero underline.
-        if KeyTapManager.shared.isHandlingEventsInTapMode {
-            if sessionEngine.hasMarkedWord, let textClient = Self.wrapClient(sender) {
-                sessionEngine.reset(committingTo: textClient)
-            }
+        guard let event, let textClient = Self.wrapClient(sender) else {
             return false
         }
 
-        guard let textClient = Self.wrapClient(sender) else {
+        let clientBundleID = textClient.bundleIdentifier
+        InputSourceManager.shared.noteIMKClientEvent(
+            controller: self,
+            clientBundleIdentifier: clientBundleID
+        )
+
+        // When Tap Mode (`CGEventTap`) is actively handling keystrokes upstream in `WindowServer`
+        // (Accessibility granted, Tap Mode enabled, `Secure Event Input` off, and client not
+        // bypassing Tap Mode such as Spotlight), flush any leftover IMK marked text and pass
+        // events straight through with zero underline.
+        if KeyTapManager.shared.shouldHandleEventsInTapMode(clientBundleIdentifier: clientBundleID) {
+            if sessionEngine.hasMarkedWord {
+                sessionEngine.reset(committingTo: textClient)
+            }
             return false
         }
 

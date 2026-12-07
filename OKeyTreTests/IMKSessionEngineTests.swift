@@ -60,6 +60,21 @@ private final class MockIMKTextClient: IMKTextClientAdapter {
         selectedLength = 0
     }
 
+    /// Simulates an async inline autocomplete suffix appended after the user-typed prefix
+    /// (such as Spotlight or browser address bar completing `"tho"` -> `"tho[mas]"`).
+    func attachInlineCompletionSuffix(_ suffix: String) {
+        flushPendingPassThrough()
+        let formatted = storeAsNFD
+            ? suffix.decomposedStringWithCanonicalMapping
+            : suffix.precomposedStringWithCanonicalMapping
+        let units = Array(formatted.utf16)
+        let start = max(0, min(caretLocation, committedUTF16.count))
+        let end = max(start, min(caretLocation + selectedLength, committedUTF16.count))
+        committedUTF16.replaceSubrange(start..<end, with: units)
+        caretLocation = start
+        selectedLength = units.count
+    }
+
     func selectedRange() -> NSRange {
         if reportNotFoundSelection {
             return IMKSessionEngine.notFoundRange
@@ -152,8 +167,11 @@ private final class MockIMKTextClient: IMKTextClientAdapter {
             ? characters.decomposedStringWithCanonicalMapping
             : characters.precomposedStringWithCanonicalMapping
         let units = Array(formatted.utf16)
-        committedUTF16.insert(contentsOf: units, at: caretLocation)
-        caretLocation += units.count
+        let start = max(0, min(caretLocation, committedUTF16.count))
+        let end = max(start, min(caretLocation + selectedLength, committedUTF16.count))
+        committedUTF16.replaceSubrange(start..<end, with: units)
+        caretLocation = start + units.count
+        selectedLength = 0
     }
 }
 
@@ -411,5 +429,94 @@ struct IMKSessionEngineTests {
         #expect(viLanguageSubmenu.items.map(\.title) == ["Theo hệ thống", "Tiếng Việt", "English"])
         let viSelectedItem = try #require(viLanguageSubmenu.items.first(where: { $0.title == "Tiếng Việt" }))
         #expect(viSelectedItem.state == .on)
+    }
+
+    @Test("Spotlight bypasses CGEventTap and transforms delayed 'tho' -> 'thô' -> 'thố' across async inline completions")
+    func spotlightTapBypassAndDelayedInlineCompletion() {
+        let spotlightController = NSObject()
+        let terminalController = NSObject()
+        defer {
+            InputSourceManager.shared.noteIMKControllerDeactivated(spotlightController)
+            InputSourceManager.shared.noteIMKControllerDeactivated(terminalController)
+        }
+
+        #expect(InputSourceManager.shouldBypassTapMode(forClientBundleID: "com.apple.Spotlight"))
+        #expect(InputSourceManager.shouldBypassTapMode(forClientBundleID: "com.apple.campo"))
+        #expect(!InputSourceManager.shouldBypassTapMode(forClientBundleID: "com.apple.Terminal"))
+
+        InputSourceManager.shared.noteIMKControllerActivated(
+            spotlightController,
+            clientBundleIdentifier: "com.apple.Spotlight"
+        )
+        #expect(InputSourceManager.shared.isTapModeBypassedForActiveClient)
+
+        // Switching to another IMK client or workspace app clears the Spotlight Tap-Mode bypass.
+        InputSourceManager.shared.noteIMKControllerActivated(
+            terminalController,
+            clientBundleIdentifier: "com.apple.Terminal"
+        )
+        #expect(!InputSourceManager.shared.isTapModeBypassedForActiveClient)
+
+        InputSourceManager.shared.noteIMKClientEvent(
+            controller: spotlightController,
+            clientBundleIdentifier: "com.apple.Spotlight"
+        )
+        #expect(InputSourceManager.shared.isTapModeBypassedForActiveClient)
+        InputSourceManager.shared.noteWorkspaceApplicationStateChanged(
+            bundleIdentifier: "com.google.Chrome",
+            terminated: false
+        )
+        #expect(!InputSourceManager.shared.isTapModeBypassedForActiveClient)
+
+        // 1. Reproduce user scenario: type "tho", wait ~1s (Spotlight attaches completion + calls
+        //    commitComposition), type "o" -> "thô", wait ~1s, type "s" -> "thố".
+        let config = makeDefaultConfig(style: .telex)
+        let engine = IMKSessionEngine(configurationProvider: { config })
+        let spotlight = MockIMKTextClient(bundleIdentifier: "com.apple.Spotlight")
+
+        typeString("tho", into: spotlight, using: engine)
+        #expect(spotlight.text == "tho")
+
+        spotlight.attachInlineCompletionSuffix("mas")
+        engine.handleCommitComposition(client: spotlight)
+        #expect(spotlight.selectedRange() == NSRange(location: 3, length: 3))
+
+        typeString("o", into: spotlight, using: engine)
+        #expect(spotlight.text == "thô")
+        #expect(spotlight.selectedRange() == NSRange(location: 3, length: 0))
+
+        spotlight.attachInlineCompletionSuffix("ng báo")
+        engine.handleCommitComposition(client: spotlight)
+        #expect(spotlight.selectedRange() == NSRange(location: 3, length: 6))
+
+        typeString("s", into: spotlight, using: engine)
+        #expect(spotlight.text == "thố")
+        #expect(spotlight.selectedRange() == NSRange(location: 3, length: 0))
+
+        // 2. Even after a hard `reset()`, `seedSurroundingText` still seeds `"tho"` before a
+        //    non-empty inline-completion selection (`tho[mas]`) while ignoring whole-word selection.
+        engine.reset()
+        spotlight.attachInlineCompletionSuffix("ng")
+        #expect(spotlight.selectedRange() == NSRange(location: 3, length: 2))
+        typeString("f", into: spotlight, using: engine)
+        #expect(spotlight.text == "thồ")
+
+        // 3. Raw keystroke restoration survives spurious `commitComposition` after a pause
+        //    (`"lẽi"` -> completion `"lẽi[con]"` + `commitComposition` -> Space -> `"lexi "`),
+        //    while genuine caret movement on `commitComposition` resets and re-seeds the buffer.
+        let englishSpotlight = MockIMKTextClient(bundleIdentifier: "com.apple.Spotlight")
+        engine.reset(committingTo: englishSpotlight)
+        typeString("lexi", into: englishSpotlight, using: engine)
+        #expect(englishSpotlight.text == "lẽi")
+
+        englishSpotlight.attachInlineCompletionSuffix("con")
+        engine.handleCommitComposition(client: englishSpotlight)
+        typeString(" ", into: englishSpotlight, using: engine)
+        #expect(englishSpotlight.text == "lexi ")
+
+        englishSpotlight.moveCaret(to: 2)
+        engine.handleCommitComposition(client: englishSpotlight)
+        typeString("s", into: englishSpotlight, using: engine)
+        #expect(englishSpotlight.text == "léxi ")
     }
 }
