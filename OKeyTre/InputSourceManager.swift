@@ -25,6 +25,12 @@ final class InputSourceManager: ObservableObject {
     private var cocoaSelectionObserver: NSObjectProtocol?
     private var workspaceLaunchObserver: NSObjectProtocol?
     private var lastSelfHealAttemptAt: Date = .distantPast
+    private var screenLockObservers: [NSObjectProtocol] = []
+    /// When ÔKêyTre most recently stopped being the selected input source (so a lock screen that
+    /// forces an ASCII layout just before `com.apple.screenIsLocked` arrives is still attributed).
+    private var lastDeselectedAt: Date = .distantPast
+    /// Set when the screen locks while ÔKêyTre was the active input source; consumed on unlock.
+    private var shouldReselectAfterUnlock = false
 
     /// Clients whose custom search-field `deleteBackward:` completion handlers intercept synthetic
     /// `CGEvent` Backspaces after async completions load (e.g. `SpotlightUIInternal.SearchField`),
@@ -57,6 +63,9 @@ final class InputSourceManager: ObservableObject {
         }
         if let workspaceLaunchObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(workspaceLaunchObserver)
+        }
+        for observer in screenLockObservers {
+            DistributedNotificationCenter.default().removeObserver(observer)
         }
     }
 
@@ -226,6 +235,9 @@ final class InputSourceManager: ObservableObject {
                 self.currentSourceName = name
             }
             if self.isOKeyTreSelected != okeyTre {
+                if self.isOKeyTreSelected && !okeyTre {
+                    self.lastDeselectedAt = Date()
+                }
                 self.isOKeyTreSelected = okeyTre
             }
             if self.isEnglish != english {
@@ -268,6 +280,7 @@ final class InputSourceManager: ObservableObject {
         }
 
         guard !ProcessInfo.isAutomatedEnvironment else { return }
+        observeScreenLock()
         workspaceLaunchObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didLaunchApplicationNotification,
             object: nil,
@@ -282,6 +295,105 @@ final class InputSourceManager: ObservableObject {
             // edits Input Sources so saving other keyboards never omits `/Library/Input Methods/OKeyTre.app`.
             Self.clearKeyboardSettingsExtensionIntlDataCache()
             Self.ensureRegisteredIfInstalled()
+        }
+    }
+
+    /// Seconds before `com.apple.screenIsLocked` during which losing ÔKêyTre's selection is
+    /// attributed to the lock screen forcing an ASCII keyboard layout for its password field.
+    nonisolated static let lockDeselectGraceInterval: TimeInterval = 3.0
+
+    /// Delays after unlock at which ÔKêyTre re-checks the selected source, since `loginwindow`
+    /// restores (or fails to restore) the pre-lock input source asynchronously.
+    nonisolated static let unlockReselectDelays: [TimeInterval] = [0.3, 1.0, 2.5]
+
+    /// Returns `true` when ÔKêyTre should reselect itself after unlock: it was active when the
+    /// screen locked (or was deselected within `lockDeselectGraceInterval` before the lock
+    /// notification arrived).
+    nonisolated static func wasSelectedAtScreenLock(
+        isSelectedNow: Bool,
+        lastDeselectedAt: Date,
+        lockedAt: Date
+    ) -> Bool {
+        isSelectedNow || lockedAt.timeIntervalSince(lastDeselectedAt) <= lockDeselectGraceInterval
+    }
+
+    /// Only reclaim the selection from a plain keyboard layout (the lock screen's ASCII fallback),
+    /// never from another input method the user explicitly switched to after unlocking.
+    nonisolated static func shouldReselectAfterUnlock(
+        pending: Bool,
+        isOKeyTreSelected: Bool,
+        currentSourceType: String?
+    ) -> Bool {
+        pending && !isOKeyTreSelected && currentSourceType == (kTISTypeKeyboardLayout as String)
+    }
+
+    /// macOS forces an ASCII keyboard layout (e.g. `U.S.`) for the lock screen's secure password
+    /// field and does not reliably restore third-party input methods on unlock, so ÔKêyTre
+    /// remembers it was active at lock time and reselects itself once the session is unlocked.
+    private func observeScreenLock() {
+        let distributed = DistributedNotificationCenter.default()
+        screenLockObservers.append(distributed.addObserver(
+            forName: Notification.Name("com.apple.screenIsLocked"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self else { return }
+            self.updateCurrentSource()
+            self.shouldReselectAfterUnlock = Self.wasSelectedAtScreenLock(
+                isSelectedNow: self.isOKeyTreSelected,
+                lastDeselectedAt: self.lastDeselectedAt,
+                lockedAt: Date()
+            )
+        })
+        screenLockObservers.append(distributed.addObserver(
+            forName: Notification.Name("com.apple.screenIsUnlocked"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.scheduleReselectAfterUnlock()
+        })
+    }
+
+    private func scheduleReselectAfterUnlock() {
+        guard shouldReselectAfterUnlock else { return }
+        for (index, delay) in Self.unlockReselectDelays.enumerated() {
+            let isLast = index == Self.unlockReselectDelays.count - 1
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                self?.reselectAfterUnlockIfNeeded(isFinalAttempt: isLast)
+            }
+        }
+    }
+
+    private func reselectAfterUnlockIfNeeded(isFinalAttempt: Bool) {
+        defer {
+            if isFinalAttempt {
+                shouldReselectAfterUnlock = false
+            }
+        }
+        guard let current = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue() else { return }
+        _ = applySource(current)
+        guard Self.shouldReselectAfterUnlock(
+            pending: shouldReselectAfterUnlock,
+            isOKeyTreSelected: isOKeyTreSelected,
+            currentSourceType: Self.stringProperty(kTISPropertyInputSourceType, of: current)
+        ) else {
+            if isOKeyTreSelected {
+                shouldReselectAfterUnlock = false
+            }
+            return
+        }
+        let filter: CFDictionary = [
+            kTISPropertyInputSourceID as String: Self.okeyTreInputSourceID,
+        ] as CFDictionary
+        guard let source = Self.findEnabledInputSource(filter: filter) else {
+            shouldReselectAfterUnlock = false
+            return
+        }
+        _ = TISSelectInputSource(source)
+        lastCheckedSource = nil
+        updateCurrentSource()
+        if isOKeyTreSelected {
+            shouldReselectAfterUnlock = false
         }
     }
 

@@ -4,6 +4,7 @@
 import Testing
 import Foundation
 import CoreGraphics
+import Carbon
 @testable import OKeyTre
 
 private let leftArrowKey: UniChar = 0xF702  // NSLeftArrowFunctionKey
@@ -1001,6 +1002,31 @@ struct OKeyTreTests {
         #expect(current != nil)
         #expect(current?.cdHashHex.isEmpty == false)
         #expect(CodeSigningIdentity.current() == current)
+    }
+
+    @Test("InputSourceManager reselects ÔKêyTre after unlock only when it was active at lock and macOS left an ASCII layout")
+    func testReselectAfterUnlockPolicy() {
+        let lockedAt = Date(timeIntervalSince1970: 2_000)
+
+        // Active at lock time, or deselected by the lock screen just before the notification arrived.
+        #expect(InputSourceManager.wasSelectedAtScreenLock(
+            isSelectedNow: true, lastDeselectedAt: .distantPast, lockedAt: lockedAt))
+        #expect(InputSourceManager.wasSelectedAtScreenLock(
+            isSelectedNow: false, lastDeselectedAt: lockedAt.addingTimeInterval(-0.2), lockedAt: lockedAt))
+        // User switched away long before locking: leave their choice alone.
+        #expect(!InputSourceManager.wasSelectedAtScreenLock(
+            isSelectedNow: false, lastDeselectedAt: lockedAt.addingTimeInterval(-60), lockedAt: lockedAt))
+
+        let layout = kTISTypeKeyboardLayout as String
+        #expect(InputSourceManager.shouldReselectAfterUnlock(
+            pending: true, isOKeyTreSelected: false, currentSourceType: layout))
+        #expect(!InputSourceManager.shouldReselectAfterUnlock(
+            pending: false, isOKeyTreSelected: false, currentSourceType: layout))
+        #expect(!InputSourceManager.shouldReselectAfterUnlock(
+            pending: true, isOKeyTreSelected: true, currentSourceType: layout))
+        // Never steal selection from another input method (e.g. Apple Vietnamese Telex).
+        #expect(!InputSourceManager.shouldReselectAfterUnlock(
+            pending: true, isOKeyTreSelected: false, currentSourceType: kTISTypeKeyboardInputMode as String))
     }
 
     @Test("InputSourceManager only self-heals AppleEnabledInputSources when an IMKController is active and HIToolbox lost enablement")
