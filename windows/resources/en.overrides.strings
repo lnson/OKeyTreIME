@@ -15,3 +15,6 @@
 "alert.non_english_keyboard.ignore" = "Ignore";
 "showcase.subtitle" = "ÔKêyTre lives quietly in your Windows system tray with smart shortcuts for effortless bilingual Vietnamese and English typing.";
 "showcase.card.toggle.desc" = "Press both Ctrl keys together to switch between Off and your active input style.";
+"showcase.card.toggle.title" = "Quick on/off toggle";
+"showcase.card.toggle.result" = "Off / On";
+"menu.input_style.off" = "Off";
