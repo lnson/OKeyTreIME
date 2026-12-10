@@ -108,7 +108,7 @@ Write-Host "==> Built: $exePath"
 
 if ($Package) {
     $versionHeader = Get-Content (Join-Path $RepoRoot "windows\resources\resource.h") -Raw
-    $version = "0.3.5"
+    $version = "0.3.6"
     if ($versionHeader -match 'OKT_VERSION_STRING\s+"([^"]+)"') {
         $version = $Matches[1]
     }
