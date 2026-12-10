@@ -16,3 +16,6 @@
 "alert.non_english_keyboard.ignore" = "Bỏ qua";
 "showcase.subtitle" = "Bộ gõ tiếng Việt nằm gọn trên khay hệ thống Windows với các phím tắt thông minh giúp gõ xen kẽ tiếng Việt và tiếng Anh tự nhiên.";
 "showcase.card.toggle.desc" = "Nhấn đồng thời hai phím Ctrl để chuyển nhanh giữa Tắt và kiểu gõ đang chọn.";
+"showcase.card.toggle.title" = "Bật / tắt nhanh bộ gõ";
+"showcase.card.toggle.result" = "Tắt / Bật";
+"menu.input_style.off" = "Tắt";
