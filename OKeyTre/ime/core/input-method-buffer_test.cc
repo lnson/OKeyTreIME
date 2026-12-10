@@ -286,6 +286,12 @@ TEST(InputMethodBufferTest,
             u"nghiếng thuyền khuỷu ngoằn hoạch xoong hươu quốc quyết khuếch gì "
             u"gìn giữa giường đc đk ");
 
+  // `gi` onset followed by `u` + coda (`giúp`, `giục`, `giùm`, `giun`) is a
+  // valid syllable, not a vowel cluster + coda.
+  ime.Reset();
+  EXPECT_EQ(SimulateTyping(ime, u"giups giucj giumf giun "),
+            u"giúp giục giùm giun ");
+
   // 3. Intentional Telex escape sequences ("tesst", "towwn", "boook") keep
   // their clean escaped ASCII form rather than doubling the escape key.
   ime.Reset();

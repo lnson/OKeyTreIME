@@ -136,7 +136,9 @@ STOP_CODA       (ch|[cpt])
 (?:{A_ANY}|{O_ANY}|{OC_ANY}|{OH_ANY}|{UH_ANY}){I_ANY}{C_ANY}
 ^{NON_Q_ONSET}{U_ANY}{I_ANY}{C_ANY}
 (?:{A_ANY}|{AC_ANY}){Y_ANY}{C_ANY}
-{V_ANY}{U_ANY}{C_ANY}
+{V_NO_I}{U_ANY}{C_ANY}
+{V_ANY}{I_ANY}{U_ANY}{C_ANY}
+^{NON_Q_GI_ONSET}{I_ANY}{U_ANY}{C_ANY}
 (?:{A_ANY}|{E_ANY}){O_ANY}{C_ANY}
 ^{NON_Q_GI_ONSET}{I_ANY}{A_ANY}{C_ANY}
 (?:{UH_ANY}|{Y_ANY}){A_ANY}{C_ANY}
@@ -198,6 +200,12 @@ reject "múic"
 reject "ưing"
 reject "cáe"
 reject "cảe"
+reject "liúp"
+reject "kiút"
+reject "iúp"
+reject "ngiúp"
+reject "ghiún"
+reject "auc"
 
 /* Accepted valid Vietnamese words, rare syllables, and 'đ' abbreviations */
 accept "tiếng"
@@ -267,6 +275,11 @@ accept "được"
 accept "người"
 accept "giang"
 accept "giáp"
+accept "giúp"
+accept "giục"
+accept "giùm"
+accept "giun"
+accept "giũa"
 accept "quang"
 accept "thích"
 accept "mình"
