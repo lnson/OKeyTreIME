@@ -525,6 +525,15 @@ struct AppDefaultsTests {
         #expect(!CaretTextReader.isEmptyCaretContainerText("b"))
         #expect(!CaretTextReader.isEmptyCaretContainerText("Gemini"))
 
+        // 3b. Chromium exposes CSS `::before` placeholder text (e.g. Claude Code's VS Code
+        //     `data-placeholder`) under negative `ChromeAXNodeId`s; real DOM text is non-negative.
+        #expect(CaretTextReader.isChromiumGeneratedContentNodeID("-1000016707") == true)
+        #expect(CaretTextReader.isChromiumGeneratedContentNodeID(NSNumber(value: -42)) == true)
+        #expect(CaretTextReader.isChromiumGeneratedContentNodeID("11381") == false)
+        #expect(CaretTextReader.isChromiumGeneratedContentNodeID(NSNumber(value: 0)) == false)
+        #expect(CaretTextReader.isChromiumGeneratedContentNodeID(nil) == nil)
+        #expect(CaretTextReader.isChromiumGeneratedContentNodeID("abc") == nil)
+
         // 4. Detects empty rich-text editor DOM class lists (e.g. Gemini's Quill `ql-blank`,
         //    TipTap `is-editor-empty` / leaf `is-empty`, CKEditor `ck-placeholder`) whose
         //    `AXValue` contains CSS `::before` placeholder text before the first character is typed.
