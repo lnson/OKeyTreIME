@@ -134,7 +134,7 @@ ONSET_H         (ngh|ch|gh|kh|nh|ph|th|h)
 ^({ONSET}{V_ANY}*)({HORN})                      + {HORN_KEY}        --> $1{HORN($2)}
 
 /* 7. Deferred 'huơ' + Letter Closure ("huơ" + 'n' -> "hươn"; ignores "thuở" & spaces) */
-^hu({!HORN_O})                                  + {LETTER}          --> hư$1$0
+^({ONSET_H})u({!HORN_O})                        + {LETTER}          --> $1ư$2$0
 
 %%
 /* ============================================================================
@@ -220,6 +220,8 @@ ONSET_H         (ngh|ch|gh|kh|nh|ph|th|h)
 
 /* 7. Autocorrection Flags (?uoHorn, ?ngToNgh, ?nghToNg) & Deferred 'huơ' Closure */
 "huơ"     + 'n'  --> "hươn"
+"thuơ"    + 'n'  --> "thươn"
+"khuơ"    + 'n'  --> "khươn"
 "ư"       + 'o'  --> "ưo"
 "tư"      + 'o'  --> "tưo"
 ?uoHorn "ư"       + 'o'  --> "ươ"

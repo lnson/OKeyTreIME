@@ -214,7 +214,7 @@ CODA            (ch|ng|nh|[cmnpt])?
 ^({ONSET})({V_ANY})({CODA})                                     + {TONE_KEY} --> $1{TONE($2, $0)}$3
 
 /* 10. Deferred 'huơ' & Traditional "òa"/"óe"/"úy" Coda/Glide Reflow */
-^hu({!HORN_O})                                                  + {LETTER}   --> hư$1$0
+^({ONSET_H})u({!HORN_O})                                        + {LETTER}   --> $1ư$2$0
 ^({ONSET})(ó)([ae])                                             + [cmnptiy]  --> $1{!TONE($2)}{TONE_SAC($3)}$0
 ^({ONSET})(ò)([ae])                                             + [cmnptiy]  --> $1{!TONE($2)}{TONE_HUYEN($3)}$0
 ^({ONSET})(ỏ)([ae])                                             + [cmnptiy]  --> $1{!TONE($2)}{TONE_HOI($3)}$0
@@ -304,6 +304,8 @@ CODA            (ch|ng|nh|[cmnpt])?
 "quo"     + '7' --> "quơ"
 "QUO"     + '7' --> "QUƠ"
 "huơ"     + 'n' --> "hươn"
+"thuơ"    + 'n' --> "thươn"
+"khuơ"    + 'n' --> "khươn"
 "HƯƠNG"   + '7' --> "HUONG7"
 "ơ"       + '7' --> "o7"
 "ư"       + '7' --> "u7"

@@ -85,8 +85,15 @@ TEST(InputMethodBufferTest, SequentialTypingAcrossStylesAndFlags) {
   EXPECT_EQ(SimulateTyping(ime, u"hoa2 khoe3 thuy1 hoa2n"),
             u"hòa khỏe thúy hoàn");
 
+  ime.Reset();
+  EXPECT_EQ(SimulateTyping(ime, u"thuo7ng khuo7ng thuo73 "),
+            u"thương khương thuở ");
+
   ime.SetStyle(InputMethodStyle::kVIQR);
   EXPECT_EQ(SimulateTyping(ime, u"tie^'ng vie^.t"), u"tiếng việt");
+
+  ime.Reset();
+  EXPECT_EQ(SimulateTyping(ime, u"thuo+ng khuo+ng "), u"thương khương ");
 }
 
 TEST(InputMethodBufferTest,
@@ -291,6 +298,14 @@ TEST(InputMethodBufferTest,
   ime.Reset();
   EXPECT_EQ(SimulateTyping(ime, u"giups giucj giumf giun "),
             u"giúp giục giùm giun ");
+
+  // "uo" + 'w' after an h-ending onset gives "uơ" (thuở, huơ), and becomes
+  // "ươ" once the syllable continues (thương, khương, phương).
+  ime.Reset();
+  EXPECT_EQ(SimulateTyping(ime,
+                           u"thuowng khuowng phuowngf thuowrng thuowr "
+                           u"huow tay "),
+            u"thương khương phường thưởng thuở huơ tay ");
 
   // 3. Intentional Telex escape sequences ("tesst", "towwn", "boook") keep
   // their clean escaped ASCII form rather than doubling the escape key.
