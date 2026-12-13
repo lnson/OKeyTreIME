@@ -146,9 +146,17 @@ class InputMethodBuffer {
     std::vector<uint16_t> raw_keystrokes;
     int32_t word_start = 0;
     bool is_restored = false;
+    // Word length at which the user escaped a modifier into plain ASCII that
+    // cannot be Vietnamese ("seeem" -> "seem", "tesst" -> "test"), or at which
+    // seeded plain text would not survive replay. While the word is at least
+    // this long, further keys are inserted literally. 0 = not literal.
+    int32_t literal_from = 0;
   };
 
   static int32_t ClampBufferSize(int32_t size) noexcept;
+  bool IsLiteralEscape(const uint16_t* word, int32_t word_len,
+                       uint16_t key) const noexcept;
+  bool ReplayChangesWord(const uint16_t* word, int32_t word_len) const;
   static AutomatonVariant MakeAutomaton(InputMethodStyle style,
                                         bool modern_tone, bool uo_horn,
                                         bool ng_to_ngh,

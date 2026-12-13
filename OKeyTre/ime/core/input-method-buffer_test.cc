@@ -14,9 +14,8 @@
 namespace okeytre {
 namespace {
 
-std::u16string SimulateTyping(InputMethodBuffer& ime,
-                              std::u16string_view keys) {
-  std::u16string screen;
+std::u16string SimulateTyping(InputMethodBuffer& ime, std::u16string_view keys,
+                              std::u16string screen = {}) {
   for (char16_t raw_ch : keys) {
     const uint16_t ch = static_cast<uint16_t>(raw_ch);
     TextEditAction action = ime.HandleInput(&ch, 1);
@@ -200,6 +199,24 @@ TEST(InputMethodBufferTest,
   EXPECT_EQ(screen, u"ngis");
 }
 
+TEST(InputMethodBufferTest, SeededPlainTextThatTelexWouldChangeStaysLiteral) {
+  InputMethodBuffer ime(InputMethodStyle::kTelex, /*modern_tone=*/true,
+                        /*uo_horn=*/true, /*ng_to_ngh=*/true,
+                        /*ngh_to_ng=*/true);
+  const auto type_after_seed = [&ime](std::u16string_view seed,
+                                      std::u16string_view keys) {
+    ime.Reset();
+    ime.SeedWithSurroundingText(reinterpret_cast<const uint16_t*>(seed.data()),
+                                static_cast<int32_t>(seed.size()),
+                                static_cast<int32_t>(seed.size()));
+    return SimulateTyping(ime, keys, std::u16string(seed));
+  };
+  EXPECT_EQ(type_after_seed(u"seem", u"s"), u"seems");
+  EXPECT_EQ(type_after_seed(u"test", u"s"), u"tests");
+  EXPECT_EQ(type_after_seed(u"thuong", u"w"), u"thương");
+  EXPECT_EQ(type_after_seed(u"vie", u"ejt"), u"việt");
+}
+
 TEST(InputMethodBufferTest, BackspaceAcrossWordsRespectsMaxBufferSize) {
   InputMethodBuffer ime(InputMethodStyle::kTelex, false, false, false, false,
                         /*max_buffer_size=*/10);
@@ -311,6 +328,16 @@ TEST(InputMethodBufferTest,
   // their clean escaped ASCII form rather than doubling the escape key.
   ime.Reset();
   EXPECT_EQ(SimulateTyping(ime, u"tesst towwn boook "), u"test town book ");
+
+  // Once an escape leaves letters no Vietnamese syllable has, the rest of the
+  // word is typed literally ("seeems" -> "seems", not "seém"). The "oo"
+  // escape still allows tones ("soóc", "goòng"). Backspacing over the escape
+  // re-enables conversion.
+  ime.Reset();
+  EXPECT_EQ(SimulateTyping(ime,
+                           u"seeems teeens tessts towwns sooocs gooongf "
+                           u"seeem\x7f\x7fms "),
+            u"seems teens tests towns soóc goòng sém ");
 
   // 4. Backspacing over ONLY the space into an auto-restored English word keeps
   // it in restored raw mode so appending 's' stays literal ("lexis"), whereas
