@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+
+PackageIdentifier: lnson.OKeyTre
+PackageVersion: 0.3.10
+InstallerLocale: en-US
+Platform:
+- Windows.Desktop
+MinimumOSVersion: 10.0.19041.0
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+- RelativeFilePath: OKeyTre.exe
+  PortableCommandAlias: OKeyTre
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/lnson/OKeyTreIME/releases/download/windows-v0.3.10/OKeyTre-v0.3.10-windows-x64.zip
+  InstallerSha256: 1B9E99F88E30F91AD4CFCD7BB3A31F3FAE12508A4DEBA76C07867663789346ED
+ManifestType: installer
+ManifestVersion: 1.6.0
