@@ -23,36 +23,31 @@ inline constexpr int kMaxEquivalenceClasses = 128;
 
 // Fixed-capacity bitset over equivalence class IDs (`0..<num_classes`).
 struct ECBitSet {
-  uint64_t lo = 0;
-  uint64_t hi = 0;
+  uint64_t words[2] = {};
 
   constexpr ECBitSet() = default;
-  constexpr explicit ECBitSet(uint64_t low) : lo(low), hi(0) {}
-  constexpr ECBitSet(uint64_t low, uint64_t high) : lo(low), hi(high) {}
+  constexpr explicit ECBitSet(uint64_t low) : words{low, 0} {}
+  constexpr ECBitSet(uint64_t low, uint64_t high) : words{low, high} {}
 
   constexpr bool operator==(const ECBitSet& other) const = default;
 
   constexpr void Insert(int ec) noexcept {
     if (ec < 0 || ec >= kMaxEquivalenceClasses) return;
-    if (ec < 64) {
-      lo |= (uint64_t{1} << ec);
-    } else {
-      hi |= (uint64_t{1} << (ec - 64));
-    }
+    words[ec >> 6] |= uint64_t{1} << (ec & 63);
   }
 
+  // Indexes the word instead of branching on it: which half a letter falls in
+  // is hard to predict.
   constexpr bool Contains(int ec) const noexcept {
     if (ec < 0 || ec >= kMaxEquivalenceClasses) return false;
-    if (ec < 64) {
-      return ((lo >> ec) & uint64_t{1}) != 0;
-    }
-    return ((hi >> (ec - 64)) & uint64_t{1}) != 0;
+    return ((words[ec >> 6] >> (ec & 63)) & uint64_t{1}) != 0;
   }
 
-  constexpr uint64_t LowWord() const noexcept { return lo; }
-  constexpr uint64_t HighWord() const noexcept { return hi; }
+  constexpr uint64_t LowWord() const noexcept { return words[0]; }
+  constexpr uint64_t HighWord() const noexcept { return words[1]; }
 };
 
+static_assert(kMaxEquivalenceClasses == 128);
 static_assert(std::is_trivially_copyable_v<ECBitSet>);
 
 // Bytecode instruction for the deterministic ordered Thompson/PikeVM submatch
