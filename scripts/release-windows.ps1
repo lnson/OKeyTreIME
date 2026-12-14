@@ -117,7 +117,9 @@ function Update-WindowsVersion([string]$TargetVersion) {
     Set-Content -Path $ResourceHeaderPath -Value $resContent -NoNewline -Encoding UTF8
 
     $manifestContent = Get-Content $ManifestPath -Raw
-    $manifestContent = [regex]::Replace($manifestContent, 'version="\d+\.\d+\.\d+\.\d+"', "version=`"$quad`"", 1)
+    # Only the app's own assemblyIdentity (name="com.okeytre.OKeyTre") carries the app
+    # version; the Common-Controls dependency must stay at 6.0.0.0.
+    $manifestContent = ([regex]'(?s)(<assemblyIdentity\s+version=")\d+\.\d+\.\d+\.\d+("(?=[^>]*name="com\.okeytre\.OKeyTre"))').Replace($manifestContent, "`${1}$quad`${2}", 1)
     Set-Content -Path $ManifestPath -Value $manifestContent -NoNewline -Encoding UTF8
 
     $appVerContent = Get-Content $AppVersionPath -Raw
@@ -127,14 +129,14 @@ function Update-WindowsVersion([string]$TargetVersion) {
     $buildWinScript = Join-Path $ScriptDir "build-windows.ps1"
     if (Test-Path $buildWinScript) {
         $bwContent = Get-Content $buildWinScript -Raw
-        $bwContent = [regex]::Replace($bwContent, '\$version\s*=\s*"[^"]+"', "`$version = `"$TargetVersion`"", 1)
+        $bwContent = ([regex]'\$version\s*=\s*"[^"]+"').Replace($bwContent, "`$version = `"$TargetVersion`"", 1)
         Set-Content -Path $buildWinScript -Value $bwContent -NoNewline -Encoding UTF8
     }
 
     $smartScreenScript = Join-Path $ScriptDir "submit-smartscreen.ps1"
     if (Test-Path $smartScreenScript) {
         $ssContent = Get-Content $smartScreenScript -Raw
-        $ssContent = [regex]::Replace($ssContent, 'return\s+"[0-9]+(?:\.[0-9]+)*(?:-[0-9A-Za-z.-]+)?"', "return `"$TargetVersion`"", 1)
+        $ssContent = ([regex]'return\s+"[0-9]+(?:\.[0-9]+)*(?:-[0-9A-Za-z.-]+)?"').Replace($ssContent, "return `"$TargetVersion`"", 1)
         Set-Content -Path $smartScreenScript -Value $ssContent -NoNewline -Encoding UTF8
     }
 }
@@ -218,6 +220,31 @@ if ($PublishOnly) {
     }
     Write-Host "    Verified binary version: $fileVer"
 
+    # Verify the embedded application manifest still requests Common-Controls 6.0.0.0.
+    # Any other version makes Windows refuse to start the app with a side-by-side error.
+    $mt = Find-WindowsSdkTool "mt.exe"
+    if (-not $mt) {
+        throw "mt.exe not found in Windows SDK; cannot verify the embedded manifest."
+    }
+    $extractedManifest = Join-Path $RepoRoot "build\embedded.manifest"
+    New-Item -ItemType Directory -Force -Path (Split-Path $extractedManifest) | Out-Null
+    & $mt -nologo "-inputresource:$ExePath;#1" "-out:$extractedManifest" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "mt.exe could not extract the embedded manifest from $ExePath." }
+    [xml]$embedded = Get-Content $extractedManifest -Raw
+    $ns = New-Object System.Xml.XmlNamespaceManager($embedded.NameTable)
+    $ns.AddNamespace("asm", "urn:schemas-microsoft-com:asm.v1")
+    $cc = $embedded.SelectSingleNode("//asm:dependentAssembly/asm:assemblyIdentity[@name='Microsoft.Windows.Common-Controls']", $ns)
+    if (-not $cc -or $cc.version -ne "6.0.0.0") {
+        throw "Embedded manifest requests Common-Controls version '$($cc.version)' (expected 6.0.0.0); the app would fail to start."
+    }
+    $appIdentity = $embedded.SelectSingleNode("/asm:assembly/asm:assemblyIdentity", $ns)
+    $expectedQuad = ($ResolvedVersion -replace '-.*$', '')
+    while (($expectedQuad -split '\.').Count -lt 4) { $expectedQuad += ".0" }
+    if ($appIdentity.version -ne $expectedQuad) {
+        throw "Embedded manifest app version '$($appIdentity.version)' does not match expected '$expectedQuad'."
+    }
+    Write-Host "    Verified manifest      : Common-Controls 6.0.0.0, app $($appIdentity.version)"
+
     Write-Host "==> Staging release files..."
     if (Test-Path $StageDir) { Remove-Item -Recurse -Force $StageDir }
     New-Item -ItemType Directory -Force -Path $StageDir | Out-Null
@@ -292,7 +319,7 @@ $winHeading
         $normExisting = ($ExistingBody -replace "`r`n", "`n").Trim()
         $pattern = '(?ms)^' + [regex]::Escape($Heading) + '\b.*?(?=^###\s|\z)'
         if ([regex]::IsMatch($normExisting, $pattern)) {
-            return ([regex]::Replace($normExisting, $pattern, ($normNew -replace "`r`n", "`n"), 1)).Trim()
+            return (([regex]$pattern).Replace($normExisting, ($normNew -replace "`r`n", "`n"), 1)).Trim()
         }
         return ($normExisting + "`n`n" + ($normNew -replace "`r`n", "`n")).Trim()
     }
