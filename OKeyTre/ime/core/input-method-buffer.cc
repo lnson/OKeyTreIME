@@ -211,56 +211,8 @@ void InputMethodBuffer::SeedWithSurroundingText(const uint16_t* word,
     entry.raw_keystrokes.assign(characters_.begin() + word_start,
                                 characters_.begin() + cursor_pos_);
     entry.word_start = word_start;
-    const int32_t word_len = cursor_pos_ - word_start;
-    const uint16_t* word_ptr = characters_.data() + word_start;
-    if (!HasVietnameseDiacritic(word_ptr, word_len) &&
-        ReplayChangesWord(word_ptr, word_len)) {
-      // Plain text such as "seem" or "test" can only have been typed with
-      // Telex escapes (or without the IME), so keep extending it literally.
-      entry.literal_from = word_len;
-    }
     word_history_.push_back(std::move(entry));
   }
-}
-
-bool InputMethodBuffer::IsLiteralEscape(const uint16_t* word, int32_t word_len,
-                                        uint16_t key) const noexcept {
-  if (word_len <= 0 || word[word_len - 1] != key ||
-      HasVietnameseDiacritic(word, word_len)) {
-    return false;
-  }
-  // Escaping the Telex "oo" circumflex keeps a possible Vietnamese syllable
-  // ("sooocs" -> "soóc", "gooongf" -> "goòng"), so conversion continues.
-  // Every other escape leaves letters no Vietnamese syllable contains.
-  return !(style() == InputMethodStyle::kTelex && (key == 'o' || key == 'O'));
-}
-
-bool InputMethodBuffer::ReplayChangesWord(const uint16_t* word,
-                                          int32_t word_len) const {
-  constexpr int32_t kMaxReplayLen = 32;
-  if (word_len <= 0 || word_len > kMaxReplayLen) {
-    return false;
-  }
-  uint16_t current[kMaxReplayLen * 4];
-  uint16_t next[kMaxReplayLen * 4];
-  int32_t current_len = 0;
-  for (int32_t i = 0; i < word_len; ++i) {
-    const int32_t rewritten_len =
-        RewriteWord(current_len > 0 ? current : nullptr, current_len, word[i],
-                    next, static_cast<int32_t>(std::size(next)));
-    if (rewritten_len < 0) {
-      if (current_len >= static_cast<int32_t>(std::size(current))) {
-        return true;
-      }
-      current[current_len++] = word[i];
-    } else if (rewritten_len > static_cast<int32_t>(std::size(next))) {
-      return true;
-    } else {
-      std::copy_n(next, rewritten_len, current);
-      current_len = rewritten_len;
-    }
-  }
-  return current_len != word_len || !std::equal(word, word + word_len, current);
 }
 
 void InputMethodBuffer::ClearBuffer(bool reset_should_read_at_caret) noexcept {
@@ -401,9 +353,6 @@ void InputMethodBuffer::BackSpace() noexcept {
   WordRawHistory* history = FindWordHistory(word_start);
   if (history == nullptr || history->raw_keystrokes.empty()) {
     return;
-  }
-  if (remaining_len < history->literal_from) {
-    history->literal_from = 0;
   }
   if (history->is_restored) {
     history->is_restored = false;
@@ -713,28 +662,18 @@ TextEditAction InputMethodBuffer::HandleInput(const uint16_t* input,
       }
       const bool is_restored =
           (current_history != nullptr && current_history->is_restored);
-      const bool is_literal =
-          (current_history != nullptr && current_history->literal_from > 0);
 
-      if (!is_restored && !is_literal) {
-        const bool had_diacritic = HasVietnameseDiacritic(
-            characters_.data() + word_start, cursor_pos_ - word_start);
+      if (!is_restored) {
         TextEditAction action = StepAutomaton(ch);
         if (!action.IsNoOp()) {
-          WordRawHistory& history = EnsureWordHistory(word_start);
-          history.raw_keystrokes.push_back(ch);
-          const int32_t word_len = cursor_pos_ - word_start;
-          if (had_diacritic &&
-              IsLiteralEscape(characters_.data() + word_start, word_len, ch)) {
-            history.literal_from = word_len;
-          }
+          EnsureWordHistory(word_start).raw_keystrokes.push_back(ch);
           TrimBufferToMaxSize();
           return action;
         }
       }
 
       if (IsWordBoundary(ch)) {
-        if (restore_invalid_words_ && !is_restored && !is_literal &&
+        if (restore_invalid_words_ && !is_restored &&
             cursor_pos_ > word_start &&
             (cursor_pos_ == static_cast<int32_t>(characters_.size()) ||
              IsWordBoundary(characters_[static_cast<size_t>(cursor_pos_)]))) {

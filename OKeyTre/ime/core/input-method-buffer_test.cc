@@ -199,7 +199,7 @@ TEST(InputMethodBufferTest,
   EXPECT_EQ(screen, u"ngis");
 }
 
-TEST(InputMethodBufferTest, SeededPlainTextThatTelexWouldChangeStaysLiteral) {
+TEST(InputMethodBufferTest, TypingContinuesFromSeededPlainText) {
   InputMethodBuffer ime(InputMethodStyle::kTelex, /*modern_tone=*/true,
                         /*uo_horn=*/true, /*ng_to_ngh=*/true,
                         /*ngh_to_ng=*/true);
@@ -213,6 +213,8 @@ TEST(InputMethodBufferTest, SeededPlainTextThatTelexWouldChangeStaysLiteral) {
   };
   EXPECT_EQ(type_after_seed(u"seem", u"s"), u"seems");
   EXPECT_EQ(type_after_seed(u"test", u"s"), u"tests");
+  EXPECT_EQ(type_after_seed(u"sooc", u"s"), u"soóc");
+  EXPECT_EQ(type_after_seed(u"goong", u"f"), u"goòng");
   EXPECT_EQ(type_after_seed(u"thuong", u"w"), u"thương");
   EXPECT_EQ(type_after_seed(u"vie", u"ejt"), u"việt");
 }
@@ -334,10 +336,9 @@ TEST(InputMethodBufferTest,
   ime.Reset();
   EXPECT_EQ(SimulateTyping(ime, u"tesst towwn boook "), u"test town book ");
 
-  // Once an escape leaves letters no Vietnamese syllable has, the rest of the
-  // word is typed literally ("seeems" -> "seems", not "seém"). The "oo"
-  // escape still allows tones ("soóc", "goòng"). Backspacing over the escape
-  // re-enables conversion.
+  // A plain "ee" or "aa" only survives an escape, so tone keys after it are
+  // ordinary letters ("seeems" -> "seems", not "seém"). "oo" still takes tones
+  // ("soóc", "goòng"). Backspacing over the escape re-enables conversion.
   ime.Reset();
   EXPECT_EQ(SimulateTyping(ime,
                            u"seeems teeens tessts towwns sooocs gooongf "

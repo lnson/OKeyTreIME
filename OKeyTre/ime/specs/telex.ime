@@ -145,6 +145,8 @@ CODA            (ch|ng|nh|[cmnpt])?
 ^({ONSET}{V_ANY}*)({!TONE})({V_ANY}*{CODA})                     + z          --> $1{!TONE($2)}$3
 // "ii" never occurs in a Vietnamese syllable, so a tone key after it is typed literally ("ii" + 's' -> "iis")
 ^({ONSET}{V_ANY}*{I_ANY}{I_ANY}{V_ANY}*{CODA})                  + {TONE_KEY} --> $1$0
+// "aa" and "ee" survive only when escaped ("seeem" -> "seem"), so the word is not Vietnamese ("seem" + 's' -> "seems")
+^({ONSET}{V_ANY}*(aa|ee){V_ANY}*{CODA})                         + [sfrxjw]   --> $1$0
 
 /* 2. Consonant 'đ' + Undo & Orthographic Consonant Correction */
 ^đ({V_ANY}*{CODA})                                              + d          --> d$1$0
@@ -216,6 +218,12 @@ CODA            (ch|ng|nh|[cmnpt])?
 "ii"      + 's' --> "iis"
 "gii"     + 's' --> "giis"
 "xiin"    + 's' --> "xiins"
+"seem"    + 's' --> "seems"
+"teen"    + 'f' --> "teenf"
+"baa"     + 's' --> "baas"
+"sooc"    + 's' --> "soóc"
+"goong"   + 'f' --> "goòng"
+"sê"      + 'e' --> "see"
 "a"       + 's' --> "á"
 "co"      + 's' --> "có"
 "meo"     + 'f' --> "mèo"
