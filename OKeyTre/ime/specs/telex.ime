@@ -55,13 +55,6 @@ TONE_KEY        [sfrxj]
     u:ư, ú:ứ, ù:ừ, ủ:ử, ũ:ữ, ụ:ự
 }
 
-// 1D tone transfer maps for moving a tone onto the next vowel when the syllable keeps growing
-%map TONE_SAC   { a:á, e:é, ă:ắ, â:ấ, ê:ế, o:ó, ô:ố, ơ:ớ, u:ú, y:ý }
-%map TONE_HUYEN { a:à, e:è, ă:ằ, â:ầ, ê:ề, o:ò, ô:ồ, ơ:ờ, u:ù, y:ỳ }
-%map TONE_HOI   { a:ả, e:ẻ, ă:ẳ, â:ẩ, ê:ể, o:ỏ, ô:ổ, ơ:ở, u:ủ, y:ỷ }
-%map TONE_NGA   { a:ã, e:ẽ, ă:ẵ, â:ẫ, ê:ễ, o:õ, ô:ỗ, ơ:ỡ, u:ũ, y:ỹ }
-%map TONE_NANG  { a:ạ, e:ẹ, ă:ặ, â:ậ, ê:ệ, o:ọ, ô:ộ, ơ:ợ, u:ụ, y:ỵ }
-
 /* 3. Key-Parameterized 2D Tone Map (s=sắc, f=huyền, r=hỏi, x=ngã, j=nặng) */
 // Maps any vowel family (toned or untoned) + Telex tone key (s, f, r, x, j) to its toned vowel
 %map TONE(s, f, r, x, j) {
@@ -82,12 +75,8 @@ TONE_KEY        [sfrxj]
 /* 4. Syllable, Onset & Coda Structure Macros */
 // Any Vietnamese vowel (all 12 base vowels across all 6 tones = 72 vowel code points)
 V_ANY           [aăâeêioôơuưyáàảãạắằẳẵặấầẩẫậéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]
-// Any Vietnamese vowel except the 'i' family (used to prevent "g" + "i..." from misparsing "gi" onset)
-V_NO_I          [aăâeêoôơuưyáàảãạắằẳẵặấầẩẫậéèẻẽẹếềểễệóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]
 // The 'i' vowel family (plain 'i' and its 5 toned forms)
 I_ANY           [iíìỉĩị]
-// The 'e' and 'ê' vowel families (toned or untoned; e.g. for "uyê"/"uye" triphthongs)
-E_ANY           [eêéèẻẽẹếềểễệ]
 // Unmodified 'o' family (plain 'o' with or without tone, excluding 'ô' and 'ơ'; used in "oa", "oe")
 O_PLAIN         [oóòỏõọ]
 // Unmodified 'u' family (plain 'u' with or without tone, excluding 'ư'; used in "uy", "uya", "uyê")
@@ -123,8 +112,6 @@ V_NO_HORN_BREVE [aâeêioôuyáàảãạấầẩẫậéèẻẽẹếềể�
  * b, c, d, đ, g, h, k, l, m, n, p, r, s, t, v, x, qu, ch, gh, gi, kh, ng, nh, ph, th, tr, ngh */
 // Optional Vietnamese initial consonant cluster (onset) at the start of a syllable
 ONSET           (ngh|ch|gh|gi|kh|ng|nh|ph|qu|th|tr|[bcdđghklmnprstvx])?
-// Optional onset excluding bare 'g' (forces "gi" + vowel to parse "gi" as the onset rather than 'g' + 'i' vowel)
-ONSET_NO_G      (ngh|ch|gh|gi|kh|ng|nh|ph|qu|th|tr|[bcdđhklmnprstvx])?
 // Mandatory 'h'-ending onset (h, th, kh, ph, nh, ch, gh, ngh; where "uo" + 'w' becomes "uơ" as in "thuở", "huơ")
 ONSET_H         (ngh|ch|gh|kh|nh|ph|th|h)
 
@@ -175,57 +162,25 @@ CODA            (ch|ng|nh|[cmnpt])?
 ^({ONSET}{V_NO_HORN_BREVE}*)({!MOD_W})({V_NO_HORN_BREVE}*{CODA}) + w         --> $1{!MOD_W($2)}$3$0
 ^({ONSET}{V_NO_MOD_W_ALL}*)({MOD_W})({V_NO_HORN_BREVE}*{CODA})  + w          --> $1{MOD_W($2)}$3
 
-/* 5. Tone Placement — Triphthongs (3 vowels) */
-^({ONSET})({U_PLAIN})({Y_PLAIN})({E_ANY})({CODA})               + {TONE_KEY} --> $1{!TONE($2)}{!TONE($3)}{TONE($4, $0)}$5
-^({ONSET})({V_NO_I})({V_ANY})({V_ANY})({CODA})                  + {TONE_KEY} --> $1{!TONE($2)}{TONE($3, $0)}{!TONE($4)}$5
-^({ONSET_NO_G})({I_ANY})({V_ANY})({V_ANY})({CODA})              + {TONE_KEY} --> $1{!TONE($2)}{TONE($3, $0)}{!TONE($4)}$5
+/* 5. Tone Placement ("gi" is tried as an onset first, so "gia" is "gi" + 'a') */
+// A vowel with a quality mark (ă, â, ê, ô, ơ) always carries the tone
+^({ONSET}{V_ANY}*)({V_MOD})({V_ANY}*{CODA})                     + {TONE_KEY} --> {!TONE($1)}{TONE($2, $0)}{!TONE($3)}
+// "ie", "uo", "ue", "uye" and "oo" never end a syllable as they are, so the tone already goes where the finished word needs it
+^({ONSET}(?:{I_ANY}|[uúùủũụưứừửữự]|{U_PLAIN}{Y_PLAIN}))([eéèẻẽẹ])({CODA}) + {TONE_KEY} --> {!TONE($1)}{TONE($2, $0)}$3
+^({ONSET}[uúùủũụưứừửữựoóòỏõọ])(o)                               + {TONE_KEY} --> {!TONE($1)}{TONE($2, $0)}
+?modernTone ^({ONSET}{O_PLAIN})({AE_PLAIN})                     + {TONE_KEY} --> {!TONE($1)}{TONE($2, $0)}
+?modernTone ^({ONSET}{U_PLAIN})({Y_PLAIN})                      + {TONE_KEY} --> {!TONE($1)}{TONE($2, $0)}
+// Second vowel when anything follows it, otherwise the first one
+^({ONSET}{V_ANY})({V_ANY})({V_ANY}{CODA}|{CODA_REQ})            + {TONE_KEY} --> {!TONE($1)}{TONE($2, $0)}{!TONE($3)}
+^({ONSET})({V_ANY})({V_ANY}?{CODA})                             + {TONE_KEY} --> $1{TONE($2, $0)}{!TONE($3)}
 
-/* 6. Tone Placement — Closed 2-Vowel Syllables */
-^({ONSET})({V_NO_I})({V_MOD})({CODA_REQ})                       + {TONE_KEY} --> $1{!TONE($2)}{TONE($3, $0)}$4
-^({ONSET_NO_G})({I_ANY})({V_MOD})({CODA_REQ})                   + {TONE_KEY} --> $1{!TONE($2)}{TONE($3, $0)}$4
-^({ONSET})({V_MOD})({V_ANY})({CODA_REQ})                        + {TONE_KEY} --> $1{TONE($2, $0)}{!TONE($3)}$4
-^({ONSET})({V_NO_I})({V_ANY})({CODA_REQ})                       + {TONE_KEY} --> $1{!TONE($2)}{TONE($3, $0)}$4
-^({ONSET_NO_G})({I_ANY})({V_ANY})({CODA_REQ})                   + {TONE_KEY} --> $1{!TONE($2)}{TONE($3, $0)}$4
-
-/* 7. Tone Placement — Open 2-Vowel Syllables */
-// "ie", "uo", "ue" and "oo" never end a syllable as they are, so the tone already goes where the finished word needs it
-^({ONSET_NO_G})({I_ANY})(e)                                     + {TONE_KEY} --> $1{!TONE($2)}{TONE($3, $0)}
-^({ONSET})([uúùủũụưứừửữự])([eo])                                + {TONE_KEY} --> $1{!TONE($2)}{TONE($3, $0)}
-^({ONSET})([oóòỏõọ])(o)                                         + {TONE_KEY} --> $1{!TONE($2)}{TONE($3, $0)}
-^({ONSET})({V_MOD})({V_ANY})                                    + {TONE_KEY} --> $1{TONE($2, $0)}{!TONE($3)}
-^({ONSET})({V_NO_I})({V_MOD})                                   + {TONE_KEY} --> $1{!TONE($2)}{TONE($3, $0)}
-^({ONSET_NO_G})({I_ANY})({V_MOD})                               + {TONE_KEY} --> $1{!TONE($2)}{TONE($3, $0)}
-?modernTone ^({ONSET})({O_PLAIN})({AE_PLAIN})                   + {TONE_KEY} --> $1{!TONE($2)}{TONE($3, $0)}
-?modernTone ^({ONSET})({U_PLAIN})({Y_PLAIN})                    + {TONE_KEY} --> $1{!TONE($2)}{TONE($3, $0)}
-^({ONSET})({V_NO_I})({V_ANY})                                   + {TONE_KEY} --> $1{TONE($2, $0)}{!TONE($3)}
-^({ONSET_NO_G})({I_ANY})({V_ANY})                               + {TONE_KEY} --> $1{TONE($2, $0)}{!TONE($3)}
-
-/* 8. Tone Placement — Single-Vowel Syllables */
-^({ONSET})({V_ANY})({CODA})                                     + {TONE_KEY} --> $1{TONE($2, $0)}$3
-
-/* 9. Deferred 'huơ' & Moving the Tone to the Second Vowel ("hòa" + 'n' -> "hoàn", "túa" + 'n' -> "tuán") */
+/* 6. Deferred 'huơ' & Moving the Tone to the Second Vowel ("hòa" + 'n' -> "hoàn", "túa" + 'n' -> "tuán") */
 ^({ONSET_H})u({!HORN_O})                                        + {LETTER}   --> $1ư$2$0
+// {TONE(x, $2)} gives x the tone that $2 carries; a rule is skipped when $2 carries none.
 // A tone typed before the next vowel moves onto it ("gì" + 'a' -> "già", "hú" + 'e' -> "hué")
-^({ONSET}u?)([íúýứ])                                            + [eo]       --> $1{!TONE($2)}{TONE_SAC($0)}
-^({ONSET}u?)([ìùỳừ])                                            + [eo]       --> $1{!TONE($2)}{TONE_HUYEN($0)}
-^({ONSET}u?)([ỉủỷử])                                            + [eo]       --> $1{!TONE($2)}{TONE_HOI($0)}
-^({ONSET}u?)([ĩũỹữ])                                            + [eo]       --> $1{!TONE($2)}{TONE_NGA($0)}
-^({ONSET}u?)([ịụỵự])                                            + [eo]       --> $1{!TONE($2)}{TONE_NANG($0)}
-^(g)(í)                                                         + [au]       --> $1{!TONE($2)}{TONE_SAC($0)}
-^(g)(ì)                                                         + [au]       --> $1{!TONE($2)}{TONE_HUYEN($0)}
-^(g)(ỉ)                                                         + [au]       --> $1{!TONE($2)}{TONE_HOI($0)}
-^(g)(ĩ)                                                         + [au]       --> $1{!TONE($2)}{TONE_NGA($0)}
-^(g)(ị)                                                         + [au]       --> $1{!TONE($2)}{TONE_NANG($0)}
-^({ONSET}u?)([óúíýứ])([aăâeêoôơu])                              + [cmnoptiuy] --> $1{!TONE($2)}{TONE_SAC($3)}$0
-^({ONSET}u?)([òùìỳừ])([aăâeêoôơu])                              + [cmnoptiuy] --> $1{!TONE($2)}{TONE_HUYEN($3)}$0
-^({ONSET}u?)([ỏủỉỷử])([aăâeêoôơu])                              + [cmnoptiuy] --> $1{!TONE($2)}{TONE_HOI($3)}$0
-^({ONSET}u?)([õũĩỹữ])([aăâeêoôơu])                              + [cmnoptiuy] --> $1{!TONE($2)}{TONE_NGA($3)}$0
-^({ONSET}u?)([ọụịỵự])([aăâeêoôơu])                              + [cmnoptiuy] --> $1{!TONE($2)}{TONE_NANG($3)}$0
-^({ONSET})(ú)(y)                                                + [cemnptu]   --> $1{!TONE($2)}{TONE_SAC($3)}$0
-^({ONSET})(ù)(y)                                                + [cemnptu]   --> $1{!TONE($2)}{TONE_HUYEN($3)}$0
-^({ONSET})(ủ)(y)                                                + [cemnptu]   --> $1{!TONE($2)}{TONE_HOI($3)}$0
-^({ONSET})(ũ)(y)                                                + [cemnptu]   --> $1{!TONE($2)}{TONE_NGA($3)}$0
-^({ONSET})(ụ)(y)                                                + [cemnptu]   --> $1{!TONE($2)}{TONE_NANG($3)}$0
+^({ONSET}u?)([íìỉĩịúùủũụýỳỷỹỵứừửữự])                            + [eo]       --> $1{!TONE($2)}{TONE($0, $2)}
+^(g)({I_ANY})                                                   + [au]       --> $1{!TONE($2)}{TONE($0, $2)}
+^({ONSET}u?)([óòỏõọúùủũụíìỉĩịýỳỷỹỵứừửữự])([aăâeêoôơuy])         + [cemnoptiuy] --> $1{!TONE($2)}{TONE($3, $2)}$0
 
 %%
 /* ============================================================================
@@ -239,6 +194,8 @@ CODA            (ch|ng|nh|[cmnpt])?
 "hóă"     + 'n' --> "hoắn"
 "khủy"    + 'u' --> "khuỷu"
 "tíê"     + 'n' --> "tiến"
+"diè"     + 'j' --> "diẹ"
+"gìy"     + 'j' --> "gịy"
 "gì"      + 'a' --> "già"
 "Gì"      + 'a' --> "Già"
 "GÌ"      + 'A' --> "GIÀ"
