@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <type_traits>
 #include <vector>
 
@@ -257,16 +258,112 @@ inline bool MatchPikeVmImpl(absl::Span<const CompactPikeVMInst> instructions,
   return false;
 }
 
+inline constexpr size_t kMaxBacktrackSlice = 31;
+inline constexpr size_t kMaxBacktrackInsts = 128;
+inline constexpr size_t kMaxBacktrackTags = 64;
+
+// Ordered backtracking over the same bytecode. Each (instruction, offset) pair
+// is tried once, in priority order, so it picks the same submatches as the
+// PikeVM in O(instructions * slice) without allocating.
+struct Backtracker {
+  const CompactPikeVMInst* insts;
+  const ECBitSet* bitsets;
+  uint8_t inst_count;
+  uint8_t len;
+  uint8_t tag_count;
+  int8_t ecs[kMaxBacktrackSlice + 1];
+  int8_t tags[kMaxBacktrackTags];        // offset, or -1 when not reached
+  uint32_t visited[kMaxBacktrackInsts];  // one bit per offset
+
+  // Every field can hold its largest value.
+  static_assert(std::numeric_limits<decltype(inst_count)>::max() >=
+                kMaxBacktrackInsts);
+  static_assert(std::numeric_limits<decltype(len)>::max() >=
+                kMaxBacktrackSlice);
+  static_assert(std::numeric_limits<decltype(tag_count)>::max() >=
+                kMaxBacktrackTags);
+  static_assert(std::numeric_limits<std::decay_t<decltype(ecs[0])>>::max() >=
+                kMaxEquivalenceClasses - 1);
+  static_assert(std::numeric_limits<std::decay_t<decltype(tags[0])>>::max() >=
+                kMaxBacktrackSlice);
+  static_assert(std::numeric_limits<
+                std::decay_t<decltype(tags[0])>>::is_signed);  // for -1
+  static_assert(
+      std::numeric_limits<std::decay_t<decltype(visited[0])>>::digits >
+      kMaxBacktrackSlice);
+
+  bool Run(size_t pc, size_t pos) noexcept {
+    while (pc < inst_count) {
+      const uint32_t bit = uint32_t{1} << pos;
+      if ((visited[pc] & bit) != 0) return false;
+      visited[pc] |= bit;
+      const CompactPikeVMInst inst = insts[pc];
+      switch (inst.GetOp()) {
+        case PikeVMInst::Op::kMatch:
+          return pos == len;
+        case PikeVMInst::Op::kCharClass:
+          if (pos == len || !bitsets[inst.Arg1()].Contains(ecs[pos])) {
+            return false;
+          }
+          ++pos;
+          ++pc;
+          break;
+        case PikeVMInst::Op::kJump:
+          pc = inst.Arg1();
+          break;
+        case PikeVMInst::Op::kSplit:
+          if (Run(inst.Arg1(), pos)) return true;
+          pc = inst.Arg2();
+          break;
+        case PikeVMInst::Op::kSaveTag: {
+          const size_t tag = inst.Arg1();
+          if (tag >= tag_count) {
+            ++pc;
+            break;
+          }
+          const int8_t previous = tags[tag];
+          tags[tag] = static_cast<int8_t>(pos);
+          if (Run(pc + 1, pos)) return true;
+          tags[tag] = previous;
+          return false;
+        }
+      }
+    }
+    return false;
+  }
+};
+
 }  // namespace internal
 
 // Shared non-template entry point used by generated automata (`*.generated.h`)
 // with packed 4-byte `CompactPikeVMInst[]` bytecode and a deduplicated
-// `ECBitSet[]` pool in `.rdata`.
+// `ECBitSet[]` pool in `.rdata`. Word-sized slices are matched by backtracking
+// on the stack; longer ones, and larger programs, run on the PikeVM.
 inline bool MatchPikeVmSlice(absl::Span<const CompactPikeVMInst> instructions,
                              absl::Span<const ECBitSet> bitsets, int num_tags,
                              absl::Span<const uint16_t> slice,
                              int32_t (*classify)(uint16_t) noexcept,
                              std::vector<int>& out_tags) {
+  const size_t tag_count = num_tags > 0 ? static_cast<size_t>(num_tags) : 0;
+  if (slice.size() <= internal::kMaxBacktrackSlice &&
+      instructions.size() <= internal::kMaxBacktrackInsts &&
+      tag_count <= internal::kMaxBacktrackTags) {
+    // Members not listed here, `visited` in particular, start out zeroed.
+    internal::Backtracker bt = {
+        .insts = instructions.data(),
+        .bitsets = bitsets.data(),
+        .inst_count = static_cast<uint8_t>(instructions.size()),
+        .len = static_cast<uint8_t>(slice.size()),
+        .tag_count = static_cast<uint8_t>(tag_count),
+    };
+    for (size_t i = 0; i < slice.size(); ++i) {
+      bt.ecs[i] = static_cast<int8_t>(classify(slice[i]));
+    }
+    std::fill_n(bt.tags, tag_count, int8_t{-1});
+    if (!bt.Run(0, 0)) return false;
+    out_tags.assign(bt.tags, bt.tags + tag_count);
+    return true;
+  }
   return internal::MatchPikeVmImpl(instructions, bitsets, num_tags, slice,
                                    classify, out_tags);
 }

@@ -34,6 +34,16 @@ cc_library(
     ],
 )
 
+cc_test(
+    name = "pike_vm_test",
+    size = "small",
+    srcs = ["pike-vm_test.cc"],
+    deps = [
+        ":pike_vm",
+        "@googletest//:gtest_main",
+    ],
+)
+
 # 2. Genrules to generate `*.generated.h` from `*.ime` via `//imec:imec`
 genrule(
     name = "generate_telex_automaton",

@@ -3,8 +3,8 @@
 
 // Google Benchmark suite exercising the most expensive Telex automaton and
 // stateful buffer execution paths:
-//   1. 75-instruction, 10-tag PikeVM triphthong tone placement & retargeting
-//      (Rules 24-26: `nguyền` + 's', `ngưỡi` + 's', `nghiễu` + 'j').
+//   1. Triphthong tone retargeting, one of the largest capture programs
+//      (`nguyền` + 's', `ngưỡi` + 's', `nghiễu` + 'j').
 //   2. Full worst-case multi-keystroke syllable lifecycle with all 4 runtime
 //      flags enabled (`modernTone`, `uoHorn`, `ngToNgh`, `nghToNg`), 5-way tone
 //      retargeting, Kleene-star tone undo, and horn diphthong undo.
@@ -37,7 +37,7 @@ struct TriphthongRewriteCase {
 
 std::vector<uint16_t> MakeKleeneToneUndoWord(int32_t total_len) {
   // Layout: "ngh" (3) + 'a' * prefix_vowels + 'ế' (1) + 'u' * suffix_vowels +
-  // "ng" (2). Matches Rule 4:
+  // "ng" (2). Matches the tone-undo rule:
   //   ^({ONSET}{V_ANY}*)({!TONE($0)})({V_ANY}*{CODA}) + {TONE_KEY}
   // forcing simultaneous NFA thread splitting across both `{V_ANY}*` loops.
   std::vector<uint16_t> word;
@@ -60,20 +60,19 @@ std::vector<uint16_t> MakeKleeneToneUndoWord(int32_t total_len) {
   return word;
 }
 
-void BM_TelexAutomaton_10TagTriphthongRewrite(benchmark::State& state) {
+void BM_TelexAutomaton_TriphthongRewrite(benchmark::State& state) {
   TelexAutomaton telex;
   telex.modernTone = true;
   telex.uoHorn = true;
   telex.ngToNgh = true;
   telex.nghToNg = true;
 
-  // Rules 24, 25, and 26 compile to the largest PikeVM programs in Telex:
-  // 75 instructions + 10 capture tags ($1..$5) + 3 vowel tone-map lookups.
+  // All three use the rule that puts the tone on a vowel with a quality mark
+  // (ă, â, ê, ô, ơ).
   constexpr TriphthongRewriteCase kCases[3] = {
-      {u"nguy\u1EC1n", u"nguy\u1EBFn", 's'},  // nguyền + s -> nguyến (Rule 24)
-      {u"ng\u01B0\u1EE1i", u"ng\u01B0\u1EDBi",
-       's'},                                  // ngưỡi + s -> ngưới (Rule 25)
-      {u"nghi\u1EC5u", u"nghi\u1EC7u", 'j'},  // nghiễu + j -> nghiệu (Rule 26)
+      {u"nguy\u1EC1n", u"nguy\u1EBFn", 's'},          // nguyền + s -> nguyến
+      {u"ng\u01B0\u1EE1i", u"ng\u01B0\u1EDBi", 's'},  // ngưỡi + s -> ngưới
+      {u"nghi\u1EC5u", u"nghi\u1EC7u", 'j'},          // nghiễu + j -> nghiệu
   };
 
   uint16_t out[16] = {};
@@ -89,7 +88,7 @@ void BM_TelexAutomaton_10TagTriphthongRewrite(benchmark::State& state) {
   }
   state.SetItemsProcessed(state.iterations());
 }
-BENCHMARK(BM_TelexAutomaton_10TagTriphthongRewrite);
+BENCHMARK(BM_TelexAutomaton_TriphthongRewrite);
 
 void BM_InputMethodBuffer_HeavySyllableStream(benchmark::State& state) {
   constexpr std::u16string_view kKeystrokes = u"ngieengsfrxjjs nghuwoisfrxjjw ";
