@@ -7,6 +7,7 @@
 #include <cctype>
 
 #include "absl/strings/ascii.h"
+#include "absl/strings/numbers.h"
 
 namespace okeytre {
 
@@ -149,6 +150,27 @@ bool CharacterMap::Make2D(
     out_map.inverse_domain_set.insert(k);
   }
   return true;
+}
+
+CharacterMap CharacterMap::Column(std::string_view column_name,
+                                  uint16_t lower_key) const {
+  CharacterMap column;
+  column.name = std::string(column_name);
+  auto forward_it = forward_by_key.find(lower_key);
+  if (forward_it != forward_by_key.end()) {
+    column.forward_1d = forward_it->second;
+  }
+  auto inverse_it = inverse_by_key.find(lower_key);
+  if (inverse_it != inverse_by_key.end()) {
+    column.inverse_all = inverse_it->second;
+  }
+  for (const auto& [source, target] : column.forward_1d) {
+    column.domain_set.insert(source);
+  }
+  for (const auto& [target, source] : column.inverse_all) {
+    column.inverse_domain_set.insert(target);
+  }
+  return column;
 }
 
 std::optional<uint16_t> CharacterMap::Apply(
@@ -474,10 +496,26 @@ bool ParseContext::ParseMapProjectionRHS(int str_idx, int tok_line,
       cap_idx = -1;
     }
   }
-  // `{MAP($0)}` projects the typed key itself; only plain 1D maps can do so.
+  // `{MAP($n, $m)}` takes the column of a 2D map from the mark on `$m`.
+  int mark_cap_idx = 0;
+  if (args.size() == 2 && !inverted && map_it->second.is_2d &&
+      args[1].size() >= 2 && args[1][0] == '$' &&
+      absl::SimpleAtoi(std::string_view(args[1]).substr(1), &mark_cap_idx) &&
+      (mark_cap_idx < 0 || mark_cap_idx > current_capture_count)) {
+    SetError(tok_line,
+             absl::Substitute("Second argument of '{$0}' is not a capture "
+                              "group of the rule.",
+                              expr));
+    return false;
+  }
+  // `{MAP($0)}` projects the typed key itself; this takes a plain 1D map or a
+  // 2D map whose column comes from a capture.
   const bool maps_input_key =
-      args.size() == 1 && args[0] == "$0" && !inverted && !map_it->second.is_2d;
-  if (!maps_input_key && (cap_idx < 1 || cap_idx > current_capture_count)) {
+      args[0] == "$0" && !inverted &&
+      ((args.size() == 1 && !map_it->second.is_2d) || mark_cap_idx > 0);
+  if (maps_input_key) {
+    cap_idx = 0;
+  } else if (cap_idx < 1 || cap_idx > current_capture_count) {
     int max_cap = std::max(1, current_capture_count);
     SetError(tok_line,
              absl::Substitute("First argument of '{$0}' must be a valid "
@@ -487,7 +525,9 @@ bool ParseContext::ParseMapProjectionRHS(int str_idx, int tok_line,
   }
 
   bool uses_input_key = false;
-  if (args.size() == 2) {
+  if (mark_cap_idx > 0) {
+    // The column is fixed when the rule is expanded, not by the typed key.
+  } else if (args.size() == 2) {
     if (args[1] != "$0" && args[1] != "$key") {
       SetError(tok_line, absl::Substitute(
                              "Second argument of '{$0}' must be '$$0'.", expr));
@@ -498,8 +538,10 @@ bool ParseContext::ParseMapProjectionRHS(int str_idx, int tok_line,
     uses_input_key = true;
   }
 
-  out_rhs_item_idx = InternRHSItem(
-      RHSItem::MakeMapProjection(map_name, inverted, cap_idx, uses_input_key));
+  RHSItem item =
+      RHSItem::MakeMapProjection(map_name, inverted, cap_idx, uses_input_key);
+  item.mark_capture_index = mark_cap_idx;
+  out_rhs_item_idx = InternRHSItem(std::move(item));
   return true;
 }
 

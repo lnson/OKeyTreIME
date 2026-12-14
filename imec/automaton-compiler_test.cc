@@ -99,6 +99,58 @@ TEST(AutomatonCompilerTest, RejectsTypedKeyMissingFromMap) {
       << err.Description();
 }
 
+TEST(AutomatonCompilerTest, MovesMarkOfOneCaptureOntoAnotherCharacter) {
+  constexpr std::string_view kSource = R"(
+%map TONE(s, f) {
+    [aáà] : á à
+    [oóò] : ó ò
+}
+%%
+^(h)([oóò])(a) + n --> $1{!TONE($2)}{TONE($3, $2)}$0
+^(g)([oóò])    + a --> $1{!TONE($2)}{TONE($0, $2)}
+)";
+
+  CompiledAutomaton automaton;
+  RuleCompileError err;
+  ASSERT_TRUE(CompileAutomaton(kSource, automaton, err)) << err.Description();
+
+  std::u16string out;
+  ASSERT_TRUE(automaton.Rewrite(u"hóa", 'n', out));
+  EXPECT_EQ(out, u"hoán");
+  ASSERT_TRUE(automaton.Rewrite(u"HÒA", 'N', out));
+  EXPECT_EQ(out, u"HOÀN");
+  ASSERT_TRUE(automaton.Rewrite(u"gò", 'a', out));
+  EXPECT_EQ(out, u"goà");
+  ASSERT_TRUE(automaton.Rewrite(u"GÓ", 'A', out));
+  EXPECT_EQ(out, u"GOÁ");
+  // No mark to move: the rule does not apply.
+  EXPECT_FALSE(automaton.Rewrite(u"hoa", 'n', out));
+}
+
+TEST(AutomatonCompilerTest, RejectsCapturesThatCannotCarryAMark) {
+  const struct {
+    std::string_view rule;
+    std::string_view message;
+  } kCases[] = {
+      {"(a)(o*) + n --> {TONE($1, $2)}", "must match exactly one character"},
+      {"(a)(n) + n --> {TONE($1, $2)}", "never matches a character marked"},
+      {"(a)(o)(a) + n --> {TONE($1, $2)}{TONE($1, $3)}", "only one capture"},
+      {"(a) + n --> {TONE($1, $2)}", "is not a capture group"},
+      {"(á) + n --> {TONE($0, $1)}", "does not cover every input key"},
+  };
+  for (const auto& c : kCases) {
+    CompiledAutomaton automaton;
+    RuleCompileError err;
+    EXPECT_FALSE(CompileAutomaton(
+        absl::StrCat("%map TONE(s) {\n[aá] : á\n[oó] : ó\n}\n%%\n", c.rule,
+                     "\n"),
+        automaton, err))
+        << c.rule;
+    EXPECT_NE(err.message.find(c.message), std::string::npos)
+        << c.rule << ": " << err.Description();
+  }
+}
+
 TEST(AutomatonCompilerTest, RejectsUndefinedMacroReference) {
   constexpr std::string_view kBadSource = R"(
 %%

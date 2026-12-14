@@ -278,6 +278,111 @@ bool ExpandMacros(const RegexAST& ast, const GrammarSpec& spec,
   return true;
 }
 
+RegexAST* FindCapture(RegexAST& ast, int capture_index) {
+  if (ast.kind == RegexAST::Kind::kCapture &&
+      ast.capture_index == capture_index) {
+    return &ast;
+  }
+  for (RegexAST& child : ast.children) {
+    if (RegexAST* found = FindCapture(child, capture_index)) return found;
+  }
+  return nullptr;
+}
+
+// Replaces each rule that uses `{MAP($n, $m)}` with one rule per column of MAP.
+// In the rule for a column, `$m` only matches characters carrying that column's
+// mark and the projection becomes a plain 1D one, so a rule does not apply when
+// `$m` carries no mark.
+bool ExpandMarkCaptures(GrammarSpec& spec, RuleCompileError& out_err) {
+  absl::flat_hash_map<std::string, std::vector<std::string>> column_names;
+  std::vector<RuleDecl> expanded;
+  for (RuleDecl& rule : spec.rules) {
+    const RHSItem* marked = nullptr;
+    for (const RHSItem& item : rule.rhs) {
+      if (item.mark_capture_index == 0) continue;
+      if (marked != nullptr &&
+          (marked->map_name != item.map_name ||
+           marked->mark_capture_index != item.mark_capture_index)) {
+        out_err = RuleCompileError{
+            rule.line,
+            "A rule can take the mark of only one capture, with one map."};
+        return false;
+      }
+      marked = &item;
+    }
+    if (marked == nullptr) {
+      expanded.push_back(std::move(rule));
+      continue;
+    }
+
+    const int mark_capture = marked->mark_capture_index;
+    const std::string map_name = marked->map_name;
+    const CharacterMap map = spec.maps.at(map_name);
+    std::vector<std::string>& names = column_names[map_name];
+    if (names.empty()) {
+      for (size_t i = 0; i < map.keys.size(); ++i) {
+        std::string name = absl::Substitute("$0_$1", map_name, i + 1);
+        while (spec.maps.contains(name) || spec.macros.contains(name)) {
+          name += "_";
+        }
+        spec.maps[name] = map.Column(name, map.keys[i]);
+        names.push_back(std::move(name));
+      }
+    }
+
+    absl::flat_hash_set<std::string> visiting;
+    RegexAST carrier;
+    RegexAST* capture = FindCapture(rule.lhs, mark_capture);
+    if (capture == nullptr ||
+        !ExpandMacros(capture->children[0], spec, std::nullopt, visiting,
+                      carrier, out_err)) {
+      return false;
+    }
+    while (carrier.kind == RegexAST::Kind::kGroup) {
+      RegexAST inner = std::move(carrier.children[0]);
+      carrier = std::move(inner);
+    }
+    if (carrier.kind != RegexAST::Kind::kPredicate) {
+      out_err = RuleCompileError{
+          rule.line,
+          absl::Substitute("Capture '$$$0' must match exactly one character to "
+                           "give its mark to '{$1}'.",
+                           mark_capture, map_name)};
+      return false;
+    }
+
+    bool any_column = false;
+    for (size_t i = 0; i < map.keys.size(); ++i) {
+      absl::flat_hash_set<uint16_t> chars;
+      for (uint16_t c : spec.maps.at(names[i]).inverse_domain_set) {
+        if (carrier.predicate.Contains(c)) chars.insert(c);
+      }
+      if (chars.empty()) continue;
+      any_column = true;
+
+      RuleDecl column_rule = rule;
+      FindCapture(column_rule.lhs, mark_capture)->children[0] =
+          RegexAST::MakePredicate(CharPredicate::Positive(std::move(chars)));
+      for (RHSItem& item : column_rule.rhs) {
+        if (item.mark_capture_index == 0) continue;
+        item.map_name = names[i];
+        item.mark_capture_index = 0;
+      }
+      expanded.push_back(std::move(column_rule));
+    }
+    if (!any_column) {
+      out_err = RuleCompileError{
+          rule.line,
+          absl::Substitute("Capture '$$$0' never matches a character marked by "
+                           "map '$1'.",
+                           mark_capture, map_name)};
+      return false;
+    }
+  }
+  spec.rules = std::move(expanded);
+  return true;
+}
+
 void CollectUniverse(const RegexAST& ast,
                      absl::flat_hash_set<uint16_t>& universe) {
   switch (ast.kind) {
@@ -1200,6 +1305,10 @@ bool CompileAutomaton(std::string_view source, CompiledAutomaton& out_automaton,
                       RuleCompileError& out_error) {
   GrammarSpec spec;
   if (!ParseGrammarSpec(source, spec, out_error)) {
+    return false;
+  }
+
+  if (!ExpandMarkCaptures(spec, out_error)) {
     return false;
   }
 

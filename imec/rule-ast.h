@@ -119,6 +119,9 @@ struct CharacterMap {
           std::pair<std::vector<uint16_t>, std::vector<uint16_t>>>& rows,
       int line, CharacterMap& out_map, RuleCompileError& out_err);
 
+  // The column of a 2D map for `lower_key`, as a 1D map of its own.
+  CharacterMap Column(std::string_view column_name, uint16_t lower_key) const;
+
   std::optional<uint16_t> Apply(uint16_t lower_char, bool inverted,
                                 std::optional<uint16_t> lower_input_key) const;
 };
@@ -230,6 +233,9 @@ struct RHSItem {
   std::string map_name;
   bool inverted = false;
   bool uses_input_key = false;
+  // `{MAP($n, $m)}`: the capture whose mark selects the column of a 2D map, or
+  // 0 when the column is not taken from a capture.
+  int mark_capture_index = 0;
 
   static RHSItem MakeLiteral(uint16_t c) {
     RHSItem item;

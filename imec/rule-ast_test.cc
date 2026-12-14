@@ -730,8 +730,8 @@ TEST(RuleAstTest, ReportsAllGrammarErrorsWithAccurateLinesAndMessages) {
        "%map M { a:b }\n%%\n(a) + b --> {M(abc)}\n", 3,
        "First argument of '{M(abc)}' must be a valid capture group"},
       {"rhs_projection_invalid_second_arg",
-       "%map M(s) { a:b }\n%%\n(a) + s --> {M($1, $1)}\n", 3,
-       "Second argument of '{M($1, $1)}' must be '$0'"},
+       "%map M(s) { a:b }\n%%\n(a) + s --> {M($1, abc)}\n", 3,
+       "Second argument of '{M($1, abc)}' must be '$0'"},
       {"rhs_trailing_backslash", "%%\na + b --> c\\\n", 2,
        "Trailing '\\' in replacement"},
 
