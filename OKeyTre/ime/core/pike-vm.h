@@ -262,7 +262,7 @@ struct Backtracker {
   uint8_t inst_count;
   uint8_t len;
   uint8_t tag_count;
-  int8_t ecs[kMaxBacktrackSlice + 1];
+  int8_t ecs[kMaxBacktrackSlice];        // class of each letter
   int8_t tags[kMaxBacktrackTags];        // offset, or -1 when not reached
   uint32_t visited[kMaxBacktrackInsts];  // one bit per offset
 
@@ -306,18 +306,17 @@ struct Backtracker {
           if (Run(inst.Arg1(), pos)) return true;
           pc = inst.Arg2();
           break;
-        case PikeVMInst::Op::kSaveTag: {
-          const size_t tag = inst.Arg1();
-          if (tag >= tag_count) {
+        case PikeVMInst::Op::kSaveTag:
+          if (const size_t tag = inst.Arg1(); tag < tag_count) {
+            const int8_t previous = tags[tag];
+            tags[tag] = static_cast<int8_t>(pos);
+            if (Run(pc + 1, pos)) return true;
+            tags[tag] = previous;
+            return false;
+          } else {
             ++pc;
             break;
           }
-          const int8_t previous = tags[tag];
-          tags[tag] = static_cast<int8_t>(pos);
-          if (Run(pc + 1, pos)) return true;
-          tags[tag] = previous;
-          return false;
-        }
       }
     }
     return false;
