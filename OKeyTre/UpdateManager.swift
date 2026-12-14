@@ -214,7 +214,7 @@ final class UpdateManager: ObservableObject {
            !version.hasPrefix("$(") {
             return version
         }
-        return "0.4.6"
+        return "0.4.7"
     }()
 
     @Published private(set) var availableRelease: UpdateRelease?
@@ -250,7 +250,7 @@ final class UpdateManager: ObservableObject {
         self.userDefaults = userDefaults
         self.currentVersion = currentVersion
             ?? AppVersion(Self.currentAppVersionString)
-            ?? AppVersion("0.4.6")!
+            ?? AppVersion("0.4.7")!
         self.dataLoader = dataLoader
         self.nowProvider = nowProvider
         self.openURLHandler = openURLHandler
