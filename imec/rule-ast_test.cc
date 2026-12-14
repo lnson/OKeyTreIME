@@ -724,7 +724,7 @@ TEST(RuleAstTest, ReportsAllGrammarErrorsWithAccurateLinesAndMessages) {
        "%map M(s) { a:b }\n%%\n(a) + s --> {M($1, $0, $0)}\n", 3,
        "expects 1 or 2 arguments"},
       {"rhs_projection_dollar_zero_first_arg",
-       "%map M { a:b }\n%%\n(a) + b --> {M($0)}\n", 3,
+       "%map M(s) { a:b }\n%%\n(a) + s --> {M($0)}\n", 3,
        "First argument of '{M($0)}' must be a valid capture group"},
       {"rhs_projection_non_capture_first_arg",
        "%map M { a:b }\n%%\n(a) + b --> {M(abc)}\n", 3,

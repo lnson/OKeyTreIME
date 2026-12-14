@@ -50,6 +50,8 @@ struct CompiledRHSItem {
   };
 
   Kind kind = Kind::kLiteral;
+  // `kLiteral`: the character. `kInputKey`: its replacement in the typed key's
+  // case, or 0 to emit the key unchanged.
   uint16_t literal_char = 0;
   int capture_index = 0;
   int map_id = 0;
@@ -83,7 +85,8 @@ struct CompiledRule {
         rhs_items[0].capture_index != 1) {
       return false;
     }
-    if (rhs_items[1].kind != CompiledRHSItem::Kind::kInputKey) {
+    if (rhs_items[1].kind != CompiledRHSItem::Kind::kInputKey ||
+        rhs_items[1].literal_char != 0) {
       return false;
     }
     const auto& [start, end] = fixed_plan.capture_spans[0];

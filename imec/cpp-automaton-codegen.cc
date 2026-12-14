@@ -273,6 +273,10 @@ void CheckNeedsCaseHelpers(const CompiledAutomaton& compiled,
           item.uses_input_key) {
         out_needs_fast_to_lower = true;
       }
+      if (item.kind == CompiledRHSItem::Kind::kInputKey &&
+          item.literal_char != 0) {
+        out_needs_is_upper = true;
+      }
     }
   }
 }
@@ -995,6 +999,17 @@ void EmitFallbackLiteralAppend(uint16_t target_char, int literal_idx,
   }
 }
 
+void EmitInputKeyAppend(const CompiledRHSItem& item, std::string_view indent,
+                        Sink& sink) {
+  if (item.literal_char == 0) {
+    sink.WriteLn("$0out_buf[out_len++] = input_key;", indent);
+    return;
+  }
+  sink.WriteLn("$0out_buf[out_len++] = IsUpperChar(input_key) ? $1 : $2;",
+               indent, Hex16(ToUpper(item.literal_char)),
+               Hex16(ToLower(item.literal_char)));
+}
+
 void EmitFixedPlanRuleBody(const CompiledRule& rule, const FixedSlicePlan& plan,
                            const std::vector<CharacterMap>& maps,
                            std::string_view indent, Sink& sink) {
@@ -1050,7 +1065,7 @@ void EmitFixedPlanRuleBody(const CompiledRule& rule, const FixedSlicePlan& plan,
         break;
       }
       case CompiledRHSItem::Kind::kInputKey:
-        sink.WriteLn("$0out_buf[out_len++] = input_key;", indent);
+        EmitInputKeyAppend(item, indent, sink);
         break;
 
       case CompiledRHSItem::Kind::kCapture: {
@@ -1157,7 +1172,7 @@ void EmitPikeVMRuleBody(size_t rule_id, const CompiledRule& rule,
         break;
       }
       case CompiledRHSItem::Kind::kInputKey:
-        sink.WriteLn("$0out_buf[out_len++] = input_key;", indent);
+        EmitInputKeyAppend(item, indent, sink);
         break;
 
       case CompiledRHSItem::Kind::kCapture: {

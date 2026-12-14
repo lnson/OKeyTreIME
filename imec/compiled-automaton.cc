@@ -195,7 +195,9 @@ void CompiledAutomaton::EvaluateRHS(const CompiledRule& rule,
         break;
       }
       case CompiledRHSItem::Kind::kInputKey:
-        out_replacement.push_back(static_cast<char16_t>(input_key));
+        out_replacement.push_back(static_cast<char16_t>(
+            item.literal_char != 0 ? MatchCase(input_key, item.literal_char)
+                                   : input_key));
         break;
 
       case CompiledRHSItem::Kind::kCapture: {

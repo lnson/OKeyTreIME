@@ -66,6 +66,39 @@ TEST(AutomatonCompilerTest, FlaggedRuleFallsBackToLowerPriorityRuleWhenOff) {
   EXPECT_EQ(out, u"hoà");
 }
 
+TEST(AutomatonCompilerTest, ProjectsTypedKeyThroughMapInItsOwnCase) {
+  constexpr std::string_view kSource = R"(
+%map ACUTE { a:á, o:ó }
+%%
+^(gi) + [ao] --> $1{ACUTE($0)}
+)";
+
+  CompiledAutomaton automaton;
+  RuleCompileError err;
+  ASSERT_TRUE(CompileAutomaton(kSource, automaton, err)) << err.Description();
+
+  std::u16string out;
+  ASSERT_TRUE(automaton.Rewrite(u"gi", 'a', out));
+  EXPECT_EQ(out, u"giá");
+  ASSERT_TRUE(automaton.Rewrite(u"gi", 'o', out));
+  EXPECT_EQ(out, u"gió");
+  ASSERT_TRUE(automaton.Rewrite(u"Gi", 'a', out));
+  EXPECT_EQ(out, u"Giá");
+  ASSERT_TRUE(automaton.Rewrite(u"GI", 'A', out));
+  EXPECT_EQ(out, u"GIÁ");
+}
+
+TEST(AutomatonCompilerTest, RejectsTypedKeyMissingFromMap) {
+  CompiledAutomaton automaton;
+  RuleCompileError err;
+  EXPECT_FALSE(
+      CompileAutomaton("%map ACUTE { a:á }\n%%\n(g) + [ae] --> $1{ACUTE($0)}\n",
+                       automaton, err));
+  EXPECT_NE(err.message.find("does not cover every input key"),
+            std::string::npos)
+      << err.Description();
+}
+
 TEST(AutomatonCompilerTest, RejectsUndefinedMacroReference) {
   constexpr std::string_view kBadSource = R"(
 %%

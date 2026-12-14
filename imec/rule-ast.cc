@@ -474,7 +474,10 @@ bool ParseContext::ParseMapProjectionRHS(int str_idx, int tok_line,
       cap_idx = -1;
     }
   }
-  if (cap_idx < 1 || cap_idx > current_capture_count) {
+  // `{MAP($0)}` projects the typed key itself; only plain 1D maps can do so.
+  const bool maps_input_key =
+      args.size() == 1 && args[0] == "$0" && !inverted && !map_it->second.is_2d;
+  if (!maps_input_key && (cap_idx < 1 || cap_idx > current_capture_count)) {
     int max_cap = std::max(1, current_capture_count);
     SetError(tok_line,
              absl::Substitute("First argument of '{$0}' must be a valid "

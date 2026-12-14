@@ -116,6 +116,11 @@ bool ContainsKeyBoundMacro(const RegexAST& ast) {
   return false;
 }
 
+// True when a replacement projects the typed key through a map (`{MAP($0)}`).
+bool MapsInputKey(const RHSItem& item) {
+  return item.kind == RHSItem::Kind::kMapProjection && item.capture_index == 0;
+}
+
 absl::flat_hash_set<uint16_t> ResolveTriggerKeys(
     const CharPredicate& pred, const absl::flat_hash_set<uint16_t>& universe) {
   switch (pred.kind) {
@@ -1227,7 +1232,9 @@ bool CompileAutomaton(std::string_view source, CompiledAutomaton& out_automaton,
   std::vector<ExpandedRuleSpec> expanded_rules;
   for (size_t prio = 0; prio < spec.rules.size(); ++prio) {
     const RuleDecl& decl = spec.rules[prio];
-    bool uses_key_bound = ContainsKeyBoundMacro(decl.lhs);
+    bool uses_key_bound =
+        ContainsKeyBoundMacro(decl.lhs) ||
+        std::any_of(decl.rhs.begin(), decl.rhs.end(), MapsInputKey);
     absl::flat_hash_set<uint16_t> trigger_keys =
         ResolveTriggerKeys(decl.input_predicate, universe);
 
@@ -1243,10 +1250,35 @@ bool CompileAutomaton(std::string_view source, CompiledAutomaton& out_automaton,
           return false;
         }
         CollectUniverse(resolved_lhs, universe);
-        expanded_rules.push_back(ExpandedRuleSpec{
-            decl.flag_name, std::move(resolved_lhs),
-            CharPredicate::Positive({key}), decl.rhs, static_cast<int>(prio),
-            decl.line, decl.capture_count, decl.is_anchored});
+        // The key is known here, so `{MAP($0)}` becomes a fixed character that
+        // takes the case of the typed key.
+        std::vector<RHSItem> resolved_rhs = decl.rhs;
+        for (RHSItem& item : resolved_rhs) {
+          if (!MapsInputKey(item)) {
+            continue;
+          }
+          auto map_it = spec.maps.find(item.map_name);
+          std::optional<uint16_t> mapped;
+          if (map_it != spec.maps.end()) {
+            mapped =
+                map_it->second.Apply(key, /*inverted=*/false, std::nullopt);
+          }
+          if (!mapped.has_value()) {
+            out_error = RuleCompileError{
+                decl.line,
+                absl::Substitute("Map '$0' in '{$0($$0)}' does not cover every "
+                                 "input key of the rule.",
+                                 item.map_name)};
+            return false;
+          }
+          item = RHSItem::MakeInputKey();
+          item.literal_char = *mapped;
+        }
+        expanded_rules.push_back(
+            ExpandedRuleSpec{decl.flag_name, std::move(resolved_lhs),
+                             CharPredicate::Positive({key}),
+                             std::move(resolved_rhs), static_cast<int>(prio),
+                             decl.line, decl.capture_count, decl.is_anchored});
       }
     } else {
       absl::flat_hash_set<std::string> visiting;
@@ -1306,7 +1338,8 @@ bool CompileAutomaton(std::string_view source, CompiledAutomaton& out_automaton,
           break;
         case RHSItem::Kind::kInputKey:
           rhs_items.push_back(CompiledRHSItem{CompiledRHSItem::Kind::kInputKey,
-                                              0, 0, 0, false, false});
+                                              item.literal_char, 0, 0, false,
+                                              false});
           break;
         case RHSItem::Kind::kCapture:
           rhs_items.push_back(CompiledRHSItem{CompiledRHSItem::Kind::kCapture,

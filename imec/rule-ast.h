@@ -226,7 +226,7 @@ struct RHSItem {
 
   Kind kind = Kind::kLiteral;
   uint16_t literal_char = 0;
-  int capture_index = 0;
+  int capture_index = 0;  // 0 in a projection means the typed key (`$0`)
   std::string map_name;
   bool inverted = false;
   bool uses_input_key = false;
