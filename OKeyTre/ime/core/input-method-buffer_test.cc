@@ -324,6 +324,11 @@ TEST(InputMethodBufferTest,
                            u"huow tay "),
             u"thương khương phường thưởng thuở huơ tay ");
 
+  // "ii" is never Vietnamese, so a tone key after it is an ordinary letter.
+  ime.Reset();
+  EXPECT_EQ(SimulateTyping(ime, u"iis giis xiinf gif gifn mias tieengs "),
+            u"iis giis xiinf gì gìn mía tiếng ");
+
   // 3. Intentional Telex escape sequences ("tesst", "towwn", "boook") keep
   // their clean escaped ASCII form rather than doubling the escape key.
   ime.Reset();

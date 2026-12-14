@@ -92,6 +92,8 @@ REMOVE_TONE_KEY [0z]
 /* 4. Syllable & Vowel Structure Macros */
 // Any Vietnamese vowel (all 12 base vowels across all 6 tones = 72 vowel code points)
 V_ANY           [aăâeêioôơuưyáàảãạắằẳẵặấầẩẫậéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]
+// Plain or toned 'i' vowels
+I_ANY           [iíìỉĩị]
 // Optional Vietnamese initial consonant cluster (onset) at the start of a syllable
 ONSET           (ngh|ch|gh|gi|kh|ng|nh|ph|qu|th|tr|[bcdđghklmnprstvx])?
 // Mandatory 'h'-ending onset (h, th, kh, ph, nh, ch, gh, ngh; where "uo" + '+'/'*' becomes "uơ" as in "thuở", "huơ")
@@ -106,6 +108,8 @@ ONSET_H         (ngh|ch|gh|kh|nh|ph|th|h)
 /* 1. Tone Undo (same tone key pressed immediately after toned vowel) & Tone Removal */
 ^({ONSET}{V_ANY}*)({!TONE($0)})                 + {TONE_KEY}        --> $1{!TONE($2)}$0
 ^({ONSET}{V_ANY}*)({!TONE})                     + {REMOVE_TONE_KEY} --> $1{!TONE($2)}
+// "ii" never occurs in a Vietnamese syllable, so a tone key after it is typed literally ("ii" + '?' -> "ii?")
+^({ONSET}{V_ANY}*{I_ANY}{I_ANY})                + {TONE_KEY}        --> $1$0
 
 /* 2. Tone Placement (strictly on the immediately preceding vowel) */
 ^({ONSET}{V_ANY}*)({V_ANY})                     + {TONE_KEY}        --> $1{TONE($2, $0)}
@@ -140,6 +144,9 @@ ONSET_H         (ngh|ch|gh|kh|nh|ph|th|h)
 /* ============================================================================
  * SECTION 3: Inline Self-Verification Vectors
  * ============================================================================ */
+"ii"      + '\'' --> "ii'"
+"gii"     + '\'' --> "gii'"
+"xii"     + '\'' --> "xii'"
 
 /* 1. Strict Tone Placement Immediately After Vowel */
 "a"       + '\'' --> "á"

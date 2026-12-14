@@ -162,6 +162,8 @@ CODA            (ch|ng|nh|[cmnpt])?
 /* 1. Tone Undo (same tone key pressed again) & '0' Tone Deletion */
 ^({ONSET}{V_ANY}*)({!TONE($0)})({V_ANY}*{CODA})                 + {TONE_KEY} --> $1{!TONE($2)}$3$0
 ^({ONSET}{V_ANY}*)({!TONE})({V_ANY}*{CODA})                     + 0          --> $1{!TONE($2)}$3
+// "ii" never occurs in a Vietnamese syllable, so a tone key after it is typed literally ("ii" + '1' -> "ii1")
+^({ONSET}{V_ANY}*{I_ANY}{I_ANY}{V_ANY}*{CODA})                  + {TONE_KEY} --> $1$0
 
 /* 2. Consonant 'đ' ('9') + Undo & Orthographic Autocorrection */
 ^đ({V_ANY}*{CODA})                                              + 9          --> d$1$0
@@ -230,6 +232,9 @@ CODA            (ch|ng|nh|[cmnpt])?
 /* ============================================================================
  * SECTION 3: Inline Self-Verification Vectors
  * ============================================================================ */
+"ii"      + '1' --> "ii1"
+"gii"     + '1' --> "gii1"
+"xiin"    + '1' --> "xiin1"
 
 /* 1. Basic Tones (1..5) & Tone Placement */
 "a"       + '1' --> "á"
