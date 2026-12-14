@@ -38,6 +38,7 @@ class App final : private TrayDelegate,
 
  private:
   // TrayDelegate
+  void OnTrayMenuWillOpen() override;
   void OnTraySelectStyle(InputStyle style) override;
   void OnTrayToggleRestoreInvalid() override;
   void OnTrayToggleLaunchAtLogin() override;

@@ -150,6 +150,7 @@ void TrayIcon::HandleTrayMessage(WPARAM /*wparam*/, LPARAM lparam) {
     case WM_LBUTTONUP:
     case NIN_SELECT:
     case NIN_KEYSELECT:
+      delegate_.OnTrayMenuWillOpen();
       ShowContextMenu();
       break;
     case WM_LBUTTONDBLCLK:

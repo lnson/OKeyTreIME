@@ -10,9 +10,58 @@
 
 #include "absl/cleanup/cleanup.h"
 
+#ifdef OKT_STORE_BUILD
+#include <winrt/Windows.ApplicationModel.h>
+#include <winrt/Windows.Foundation.h>
+
+#include <optional>
+#include <thread>
+#endif
+
 namespace okeytre::win {
 
-#ifndef OKT_STORE_BUILD
+#ifdef OKT_STORE_BUILD
+namespace {
+
+using winrt::Windows::ApplicationModel::StartupTask;
+using winrt::Windows::ApplicationModel::StartupTaskState;
+
+// Must match the TaskId of <uap5:StartupTask> in windows/msix/AppxManifest.xml.in.
+constexpr wchar_t kStartupTaskId[] = L"OKeyTreStartupTask";
+
+// Runs `fn` on a short-lived multithreaded-apartment thread and waits for it.
+// The UI thread is a single-threaded apartment, where blocking on a WinRT
+// async operation is not allowed. Exceptions from `fn` are swallowed; callers
+// detect failure through the values `fn` leaves unset.
+template <typename Fn>
+void RunOnMtaThread(Fn&& fn) {
+  std::thread worker([&fn] {
+    try {
+      winrt::init_apartment(winrt::apartment_type::multi_threaded);
+    } catch (...) {
+      return;
+    }
+    try {
+      fn();
+    } catch (...) {
+    }
+    winrt::uninit_apartment();
+  });
+  worker.join();
+}
+
+bool IsOnState(StartupTaskState state) {
+  return state == StartupTaskState::Enabled ||
+         state == StartupTaskState::EnabledByPolicy;
+}
+
+void OpenStartupAppsSettings() {
+  ShellExecuteW(nullptr, L"open", L"ms-settings:startupapps", nullptr, nullptr,
+                SW_SHOWNORMAL);
+}
+
+}  // namespace
+#else
 namespace {
 
 constexpr wchar_t kRunSubKey[] =
@@ -35,16 +84,25 @@ std::wstring GetCurrentExecutableQuotedPath() {
 }
 
 }  // namespace
-#endif  // !OKT_STORE_BUILD
+#endif  // OKT_STORE_BUILD
 
 LaunchAtLoginManager::LaunchAtLoginManager(SettingsStore& settings)
-    : settings_(settings) {}
+    : settings_(settings) {
+  Refresh();
+}
+
+void LaunchAtLoginManager::Refresh() {
+#ifdef OKT_STORE_BUILD
+  std::optional<StartupTaskState> state;
+  RunOnMtaThread(
+      [&] { state = StartupTask::GetAsync(kStartupTaskId).get().State(); });
+  cached_enabled_ = state.has_value() && IsOnState(*state);
+#endif
+}
 
 bool LaunchAtLoginManager::IsEnabled() const {
 #ifdef OKT_STORE_BUILD
-  // In MSIX Store builds, startup execution is controlled by Windows via the
-  // `<uap5:StartupTask>` declaration in AppxManifest.xml.
-  return false;
+  return cached_enabled_;
 #else
   HKEY hkey = nullptr;
   if (RegOpenKeyExW(HKEY_CURRENT_USER, kRunSubKey, 0, KEY_READ, &hkey) !=
@@ -63,9 +121,26 @@ bool LaunchAtLoginManager::IsEnabled() const {
 bool LaunchAtLoginManager::SetEnabled(bool enabled) {
   settings_.SetHasConfiguredLaunchAtLogin(true);
 #ifdef OKT_STORE_BUILD
-  (void)enabled;
-  ShellExecuteW(nullptr, L"open", L"ms-settings:startupapps", nullptr, nullptr,
-                SW_SHOWNORMAL);
+  std::optional<StartupTaskState> state;
+  RunOnMtaThread([&] {
+    StartupTask task = StartupTask::GetAsync(kStartupTaskId).get();
+    StartupTaskState current = task.State();
+    if (enabled && current == StartupTaskState::Disabled) {
+      // Packaged desktop apps are enabled without a consent prompt.
+      current = task.RequestEnableAsync().get();
+    } else if (!enabled && current == StartupTaskState::Enabled) {
+      task.Disable();
+      current = task.State();
+    }
+    state = current;
+  });
+  cached_enabled_ = state.has_value() && IsOnState(*state);
+  if (cached_enabled_ != enabled) {
+    // DisabledByUser / DisabledByPolicy / EnabledByPolicy can only be changed
+    // from Windows Settings (or by an administrator).
+    OpenStartupAppsSettings();
+    return false;
+  }
   return true;
 #else
   HKEY hkey = nullptr;

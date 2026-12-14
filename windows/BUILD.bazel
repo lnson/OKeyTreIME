@@ -285,7 +285,11 @@ cc_binary(
         "user32.lib",
         "uxtheme.lib",
         "winhttp.lib",
-    ],
+    ] + select({
+        # C++/WinRT (Windows.ApplicationModel.StartupTask) for Launch at Login.
+        ":store_build": ["windowsapp.lib"],
+        "//conditions:default": [],
+    }),
     target_compatible_with = WIN_ONLY,
     deps = [":okeytre_win_ui"],
 )

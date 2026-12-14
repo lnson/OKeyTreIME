@@ -29,6 +29,9 @@ struct TrayState {
 class TrayDelegate {
  public:
   virtual ~TrayDelegate() = default;
+  // Called right before the context menu is shown, so the delegate can push
+  // fresh state (for example, settings changed outside the app) via Update().
+  virtual void OnTrayMenuWillOpen() = 0;
   virtual void OnTraySelectStyle(InputStyle style) = 0;
   virtual void OnTrayToggleRestoreInvalid() = 0;
   virtual void OnTrayToggleLaunchAtLogin() = 0;

@@ -173,6 +173,12 @@ void App::OnTrayToggleRestoreInvalid() {
       !ime_controller_->restore_invalid_words());
 }
 
+void App::OnTrayMenuWillOpen() {
+  // Launch at Login can be changed from Windows Settings while we run.
+  launch_at_login_->Refresh();
+  if (tray_icon_) tray_icon_->Update(BuildTrayState());
+}
+
 void App::OnTrayToggleLaunchAtLogin() {
   launch_at_login_->SetEnabled(!launch_at_login_->IsEnabled());
   RefreshAllUI();
@@ -323,6 +329,7 @@ void App::RefreshAllUI() {
 
 void App::ShowSettings() {
   if (settings_window_) {
+    launch_at_login_->Refresh();
     settings_window_->Show(BuildSettingsViewModel());
   }
 }
