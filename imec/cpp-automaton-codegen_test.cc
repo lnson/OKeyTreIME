@@ -64,5 +64,39 @@ TEST(CppAutomatonCodegenTest, EmitsFallbackAcceptChainForGuardedRule) {
       code, "out_rule_id = 1; out_match_start = 0; return true;"));
 }
 
+TEST(CppAutomatonCodegenTest, SkipsTheMatcherForPassThroughRules) {
+  // Both rules have two variable-length parts, so finding their submatches
+  // takes a matcher. The first one only passes the key through.
+  constexpr std::string_view kSource = R"(
+%%
+^(a*(b|cc)a*) + s --> $1$0
+^(d*)(e*f)    + s --> $2$1$0
+)";
+
+  CompiledAutomaton compiled;
+  RuleCompileError err;
+  ASSERT_TRUE(CompileAutomaton(kSource, compiled, err)) << err.Description();
+  EXPECT_TRUE(compiled.rules[0].IsPassThrough());
+  EXPECT_FALSE(compiled.rules[1].IsPassThrough());
+
+  std::string code(GenerateCppAutomaton(compiled, "GuardAutomaton"));
+  EXPECT_FALSE(absl::StrContains(code, "MatchPikeVm_0("));
+  EXPECT_TRUE(absl::StrContains(code, "MatchPikeVm_1("));
+  EXPECT_TRUE(absl::StrContains(code, "int tags[4];"));
+}
+
+TEST(CppAutomatonCodegenTest, KeepsTheMatcherWhenTheCaptureIsNotTheWholeWord) {
+  // The rule drops what `$2` matched, so it has to find where `$1` ends.
+  constexpr std::string_view kSource = R"(
+%%
+^(a*b+)(c*|d) + s --> $1$0
+)";
+
+  CompiledAutomaton compiled;
+  RuleCompileError err;
+  ASSERT_TRUE(CompileAutomaton(kSource, compiled, err)) << err.Description();
+  EXPECT_FALSE(compiled.rules[0].IsPassThrough());
+}
+
 }  // namespace
 }  // namespace okeytre

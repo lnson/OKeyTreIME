@@ -434,11 +434,16 @@ void EmitMapFunctions(const CompiledAutomaton& compiled, Sink& sink) {
 
 // 5. Fallback `RuleMatcher` Functions
 
+// True when `ApplyRule` has to run the rule's matcher to find its submatches.
+bool NeedsMatcher(const CompiledRule& rule) {
+  return !rule.has_fixed_plan && !rule.IsPassThrough();
+}
+
 void EmitFallbackMatchers(const CompiledAutomaton& compiled, Sink& sink) {
   absl::btree_map<std::pair<uint64_t, uint64_t>, uint16_t> bitset_to_id;
   std::vector<ECBitSet> unique_bitsets;
   for (const CompiledRule& rule : compiled.rules) {
-    if (rule.has_fixed_plan) continue;
+    if (!NeedsMatcher(rule)) continue;
     for (const PikeVMInst& inst : rule.matcher.instructions) {
       if (inst.op != PikeVMInst::Op::kCharClass) continue;
       const std::pair<uint64_t, uint64_t> key{inst.char_class.LowWord(),
@@ -467,12 +472,12 @@ void EmitFallbackMatchers(const CompiledAutomaton& compiled, Sink& sink) {
 
   for (size_t rule_id = 0; rule_id < compiled.rules.size(); ++rule_id) {
     const CompiledRule& rule = compiled.rules[rule_id];
-    if (rule.has_fixed_plan) continue;
+    if (!NeedsMatcher(rule)) continue;
 
     sink.WriteLn("  static inline bool MatchPikeVm_$0(", rule_id);
     sink.WriteLn("      const uint16_t* slice,");
     sink.WriteLn("      int32_t slice_len,");
-    sink.WriteLn("      std::vector<int>& out_tags) {");
+    sink.WriteLn("      absl::Span<int> out_tags) {");
     sink.WriteLn(
         "    static constexpr okeytre::CompactPikeVMInst kInsts[] = {");
     for (const PikeVMInst& inst : rule.matcher.instructions) {
@@ -504,13 +509,13 @@ void EmitFallbackMatchers(const CompiledAutomaton& compiled, Sink& sink) {
     }
     sink.WriteLn("    };");
     sink.WriteLn("    return okeytre::MatchPikeVmSlice(");
-    sink.WriteLn("        kInsts, $0, $1,",
-                 unique_bitsets.empty() ? "{}" : "kPikeVmBitSets",
-                 rule.matcher.num_tags);
+    sink.WriteLn("        kInsts, $0,",
+                 unique_bitsets.empty() ? "{}" : "kPikeVmBitSets");
     sink.WriteLn(
         "        absl::MakeConstSpan(slice, slice_len > 0 ? "
         "static_cast<size_t>(slice_len) : 0),");
-    sink.WriteLn("        &Classify, out_tags);");
+    sink.WriteLn("        &Classify, out_tags.first($0));",
+                 rule.matcher.num_tags);
     sink.WriteLn("  }");
     sink.WriteLn();
   }
@@ -1119,8 +1124,14 @@ void EmitFixedPlanRuleBody(const CompiledRule& rule, const FixedSlicePlan& plan,
 void EmitPikeVMRuleBody(size_t rule_id, const CompiledRule& rule,
                         const std::vector<CharacterMap>& maps,
                         std::string_view indent, Sink& sink) {
+  if (!NeedsMatcher(rule)) {
+    sink.WriteLn("$0return -1;", indent);
+    return;
+  }
+
   sink.WriteLn(
-      "$0if (!MatchPikeVm_$1(matched_slice, slice_len, tags)) return -1;",
+      "$0if (!MatchPikeVm_$1(matched_slice, slice_len, "
+      "absl::MakeSpan(tags))) return -1;",
       indent, rule_id);
 
   bool aligns_positionally = (rule.rhs_literal_count == rule.atom_slot_count);
@@ -1233,15 +1244,15 @@ void EmitApplyRuleFunction(const CompiledAutomaton& compiled, Sink& sink) {
     return;
   }
 
-  bool has_pike_vm_rule = false;
+  bool has_matcher = false;
+  int max_tags = 1;
   for (const CompiledRule& rule : compiled.rules) {
-    if (!rule.has_fixed_plan) {
-      has_pike_vm_rule = true;
-      break;
-    }
+    if (!NeedsMatcher(rule)) continue;
+    has_matcher = true;
+    max_tags = std::max(max_tags, rule.matcher.num_tags);
   }
-  if (has_pike_vm_rule) {
-    sink.WriteLn("    std::vector<int> tags;");
+  if (has_matcher) {
+    sink.WriteLn("    int tags[$0];", max_tags);
   }
 
   sink.WriteLn("    switch (rule_id) {");

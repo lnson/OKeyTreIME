@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "absl/types/span.h"
 #include "gtest/gtest.h"
 
 namespace okeytre {
@@ -113,11 +114,11 @@ class ProgramGenerator {
 bool ExpectSameAsPikeVm(const std::vector<CompactPikeVMInst>& insts,
                         int num_tags, const std::vector<uint16_t>& slice) {
   std::vector<int> expected_tags;
-  std::vector<int> actual_tags;
+  std::vector<int> actual_tags(static_cast<size_t>(num_tags));
   const bool expected = internal::MatchPikeVmImpl(
       insts, kBitSets, num_tags, slice, Classify, expected_tags);
-  const bool actual = MatchPikeVmSlice(insts, kBitSets, num_tags, slice,
-                                       &Classify, actual_tags);
+  const bool actual = MatchPikeVmSlice(insts, kBitSets, slice, &Classify,
+                                       absl::MakeSpan(actual_tags));
   const std::string text(slice.begin(), slice.end());
   EXPECT_EQ(actual, expected) << text;
   if (expected && actual) {
@@ -169,8 +170,9 @@ TEST(PikeVmTest, MatchesAcrossTheBacktrackingLengthLimit) {
     slice[len - 2] = 'a';
     EXPECT_TRUE(ExpectSameAsPikeVm(insts, 4, slice)) << len;
 
-    std::vector<int> tags;
-    ASSERT_TRUE(MatchPikeVmSlice(insts, kBitSets, 4, slice, &Classify, tags));
+    std::vector<int> tags(4);
+    ASSERT_TRUE(MatchPikeVmSlice(insts, kBitSets, slice, &Classify,
+                                 absl::MakeSpan(tags)));
     const int last_a = static_cast<int>(len) - 2;
     EXPECT_EQ(tags,
               (std::vector<int>{0, last_a, last_a, static_cast<int>(len)}));

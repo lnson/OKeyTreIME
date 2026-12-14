@@ -339,12 +339,14 @@ struct Backtracker {
 // with packed 4-byte `CompactPikeVMInst[]` bytecode and a deduplicated
 // `ECBitSet[]` pool in `.rdata`. Word-sized slices are matched by backtracking
 // on the stack; longer ones, and larger programs, run on the PikeVM.
+// `out_tags` has one element per tag of the program and is only written on a
+// match.
 inline bool MatchPikeVmSlice(absl::Span<const CompactPikeVMInst> instructions,
-                             absl::Span<const ECBitSet> bitsets, int num_tags,
+                             absl::Span<const ECBitSet> bitsets,
                              absl::Span<const uint16_t> slice,
                              int32_t (*classify)(uint16_t) noexcept,
-                             std::vector<int>& out_tags) {
-  const size_t tag_count = num_tags > 0 ? static_cast<size_t>(num_tags) : 0;
+                             absl::Span<int> out_tags) {
+  const size_t tag_count = out_tags.size();
   if (slice.size() <= internal::kMaxBacktrackSlice &&
       instructions.size() <= internal::kMaxBacktrackInsts &&
       tag_count <= internal::kMaxBacktrackTags) {
@@ -361,11 +363,17 @@ inline bool MatchPikeVmSlice(absl::Span<const CompactPikeVMInst> instructions,
     }
     absl::c_fill_n(bt.tags, tag_count, int8_t{-1});
     if (!bt.Run(0, 0)) return false;
-    out_tags.assign(bt.tags, bt.tags + tag_count);
+    absl::c_copy_n(bt.tags, tag_count, out_tags.begin());
     return true;
   }
-  return internal::MatchPikeVmImpl(instructions, bitsets, num_tags, slice,
-                                   classify, out_tags);
+  std::vector<int> tags;
+  if (!internal::MatchPikeVmImpl(instructions, bitsets,
+                                 static_cast<int>(tag_count), slice, classify,
+                                 tags)) {
+    return false;
+  }
+  absl::c_copy(tags, out_tags.begin());
+  return true;
 }
 
 // Forward ordered Tagged-NFA (PikeVM) executed only on the winning rule's

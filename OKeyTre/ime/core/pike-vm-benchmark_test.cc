@@ -91,21 +91,20 @@ void BM_PikeVm_CompactDirect_ShortWord(benchmark::State& state) {
       u"khuyur",
       u"vietj",
   };
-  std::vector<int> out_tags;
-  out_tags.reserve(kNumTags);
+  int out_tags[kNumTags] = {};
   size_t idx = 0;
   int64_t total_bytes = 0;
   while (state.KeepRunning()) {
     const std::u16string_view word = kWords[idx];
     idx = (idx + 1 == std::size(kWords)) ? 0 : (idx + 1);
     bool matched = MatchPikeVmSlice(
-        kCompactInsts, kBitSets, kNumTags,
+        kCompactInsts, kBitSets,
         absl::MakeConstSpan(reinterpret_cast<const uint16_t*>(word.data()),
                             word.size()),
-        &ClassifyAscii, out_tags);
+        &ClassifyAscii, absl::MakeSpan(out_tags));
     assert(matched);
     benchmark::DoNotOptimize(matched);
-    int* tags_ptr = out_tags.data();
+    int* tags_ptr = out_tags;
     benchmark::DoNotOptimize(tags_ptr);
     total_bytes += static_cast<int64_t>(word.size() * sizeof(uint16_t));
   }
@@ -120,15 +119,14 @@ void BM_PikeVm_CompactDirect_SliceScaling(benchmark::State& state) {
   slice[static_cast<size_t>(len / 2)] = 'a';
   slice[static_cast<size_t>(len - 1)] = 's';
 
-  std::vector<int> out_tags;
-  out_tags.reserve(kNumTags);
+  int out_tags[kNumTags] = {};
   int64_t total_bytes = 0;
   while (state.KeepRunning()) {
-    bool matched = MatchPikeVmSlice(kCompactInsts, kBitSets, kNumTags, slice,
-                                    &ClassifyAscii, out_tags);
+    bool matched = MatchPikeVmSlice(kCompactInsts, kBitSets, slice,
+                                    &ClassifyAscii, absl::MakeSpan(out_tags));
     assert(matched);
     benchmark::DoNotOptimize(matched);
-    int* tags_ptr = out_tags.data();
+    int* tags_ptr = out_tags;
     benchmark::DoNotOptimize(tags_ptr);
     total_bytes += static_cast<int64_t>(slice.size() * sizeof(uint16_t));
   }
@@ -143,14 +141,13 @@ BENCHMARK(BM_PikeVm_CompactDirect_SliceScaling)
 
 void BM_PikeVm_CompactDirect_Mismatch(benchmark::State& state) {
   constexpr std::u16string_view kNonMatch = u"12345678";
-  std::vector<int> out_tags;
-  out_tags.reserve(kNumTags);
+  int out_tags[kNumTags] = {};
   while (state.KeepRunning()) {
     bool matched = MatchPikeVmSlice(
-        kCompactInsts, kBitSets, kNumTags,
+        kCompactInsts, kBitSets,
         absl::MakeConstSpan(reinterpret_cast<const uint16_t*>(kNonMatch.data()),
                             kNonMatch.size()),
-        &ClassifyAscii, out_tags);
+        &ClassifyAscii, absl::MakeSpan(out_tags));
     assert(!matched);
     benchmark::DoNotOptimize(matched);
   }

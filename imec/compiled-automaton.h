@@ -74,13 +74,10 @@ struct CompiledRule {
   int rhs_literal_count = 0;
 
   // True when the RHS is `$1$0` and `$1` spans the entire matched slice
-  // (`0..<slice_len`), making the rule a zero-allocation pass-through /
-  // negative guard.
+  // (`0..<slice_len`), making the rule a pass-through / negative guard that
+  // needs no submatches.
   bool IsPassThrough() const noexcept {
-    if (!has_fixed_plan || rhs_items.size() != 2 ||
-        fixed_plan.capture_spans.empty()) {
-      return false;
-    }
+    if (rhs_items.size() != 2) return false;
     if (rhs_items[0].kind != CompiledRHSItem::Kind::kCapture ||
         rhs_items[0].capture_index != 1) {
       return false;
@@ -89,9 +86,26 @@ struct CompiledRule {
         rhs_items[1].literal_char != 0) {
       return false;
     }
+    if (!has_fixed_plan) return FirstCaptureWrapsProgram();
+    if (fixed_plan.capture_spans.empty()) return false;
     const auto& [start, end] = fixed_plan.capture_spans[0];
     return !start.from_end && start.delta == 0 && end.from_end &&
            end.delta == 0;
+  }
+
+ private:
+  // True when `matcher` opens `$1` first, closes it last, and does neither
+  // anywhere else.
+  bool FirstCaptureWrapsProgram() const noexcept {
+    const std::vector<PikeVMInst>& insts = matcher.instructions;
+    if (insts.size() < 3) return false;
+    for (size_t i = 0; i < insts.size(); ++i) {
+      if (insts[i].op != PikeVMInst::Op::kSaveTag) continue;
+      if ((insts[i].arg1 == 0) != (i == 0)) return false;
+      if ((insts[i].arg1 == 1) != (i == insts.size() - 2)) return false;
+    }
+    return insts.front().op == PikeVMInst::Op::kSaveTag &&
+           insts[insts.size() - 2].op == PikeVMInst::Op::kSaveTag;
   }
 };
 
