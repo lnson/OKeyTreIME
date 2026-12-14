@@ -7,13 +7,13 @@
 #ifndef OKEYTRE_ENGINE_PIKEVM_HPP_
 #define OKEYTRE_ENGINE_PIKEVM_HPP_
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <type_traits>
 #include <vector>
 
+#include "absl/algorithm/container.h"
 #include "absl/functional/function_ref.h"
 #include "absl/types/span.h"
 
@@ -225,7 +225,7 @@ inline bool MatchPikeVmImpl(absl::Span<const CompactPikeVMInst> instructions,
 
     next_pcs.clear();
     next_tags.clear();
-    std::fill(visited.begin(), visited.end(), uint8_t{0});
+    absl::c_fill(visited, uint8_t{0});
 
     for (size_t i = 0; i < current_pcs.size(); ++i) {
       const size_t pc = current_pcs[i];
@@ -243,19 +243,15 @@ inline bool MatchPikeVmImpl(absl::Span<const CompactPikeVMInst> instructions,
     current_tags.swap(next_tags);
   }
 
-  for (size_t i = 0; i < current_pcs.size(); ++i) {
-    const size_t pc = current_pcs[i];
-    if (instructions[pc].GetOp() == PikeVMInst::Op::kMatch) {
-      if (tag_stride > 0) {
-        const int* winning_tags = &current_tags[i * tag_stride];
-        out_tags.assign(winning_tags, winning_tags + tag_stride);
-      } else {
-        out_tags.clear();
-      }
-      return true;
-    }
-  }
-  return false;
+  const auto winner = absl::c_find_if(current_pcs, [&](size_t pc) {
+    return instructions[pc].GetOp() == PikeVMInst::Op::kMatch;
+  });
+  if (winner == current_pcs.end()) return false;
+
+  const size_t thread = static_cast<size_t>(winner - current_pcs.begin());
+  const int* winning_tags = current_tags.data() + thread * tag_stride;
+  out_tags.assign(winning_tags, winning_tags + tag_stride);
+  return true;
 }
 
 inline constexpr size_t kMaxBacktrackSlice = 31;
@@ -359,7 +355,7 @@ inline bool MatchPikeVmSlice(absl::Span<const CompactPikeVMInst> instructions,
     for (size_t i = 0; i < slice.size(); ++i) {
       bt.ecs[i] = static_cast<int8_t>(classify(slice[i]));
     }
-    std::fill_n(bt.tags, tag_count, int8_t{-1});
+    absl::c_fill_n(bt.tags, tag_count, int8_t{-1});
     if (!bt.Run(0, 0)) return false;
     out_tags.assign(bt.tags, bt.tags + tag_count);
     return true;

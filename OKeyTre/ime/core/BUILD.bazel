@@ -29,6 +29,7 @@ cc_library(
     hdrs = ["pike-vm.h"],
     includes = ["."],
     deps = [
+        "@abseil-cpp//absl/algorithm:container",
         "@abseil-cpp//absl/functional:function_ref",
         "@abseil-cpp//absl/types:span",
     ],
