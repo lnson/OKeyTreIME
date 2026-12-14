@@ -199,6 +199,27 @@ TEST(InputMethodBufferTest,
   EXPECT_EQ(screen, u"ngis");
 }
 
+TEST(InputMethodBufferTest, ToneTypedEarlyEndsUpOnTheRightVowel) {
+  InputMethodBuffer ime(InputMethodStyle::kTelex, /*modern_tone=*/false,
+                        /*uo_horn=*/true, /*ng_to_ngh=*/true,
+                        /*ngh_to_ng=*/true);
+  EXPECT_EQ(
+      SimulateTyping(ime,
+                     u"tiesnge tiesneg TIESNGE Tiesnge tiseeng tuasna "
+                     u"muosno nguofiw thuofngw thuyseen gisup cusuw "
+                     u"khuyru hofan hofa misa musa gifa GIFA Gifa gifow giof "
+                     u"gisa husee quyseet giaf giowf huees "),
+      u"tiếng tiếng TIẾNG Tiếng tiếng tuấn muốn người thường thuyến "
+      u"giúp cứu khuỷu hoàn hòa mía múa già GIÀ Già giờ giò "
+      u"giá huế quyết già giờ huế ");
+
+  ime.SetStyle(InputMethodStyle::kVNI);
+  ime.Reset();
+  EXPECT_EQ(SimulateTyping(
+                ime, u"tie1ng6 tua1n6 nguo2i7 ngoa1o mi1a gi2a gi2o7 hu1e6 "),
+            u"tiếng tuấn người ngoáo mía già giờ huế ");
+}
+
 TEST(InputMethodBufferTest, TypingContinuesFromSeededPlainText) {
   InputMethodBuffer ime(InputMethodStyle::kTelex, /*modern_tone=*/true,
                         /*uo_horn=*/true, /*ng_to_ngh=*/true,
