@@ -220,6 +220,19 @@ TEST(InputMethodBufferTest, ToneTypedEarlyEndsUpOnTheRightVowel) {
             u"tiếng tuấn người ngoáo mía già giờ huế ");
 }
 
+TEST(InputMethodBufferTest, SecondOAfterOaOrOeIsALetter) {
+  for (bool modern_tone : {false, true}) {
+    InputMethodBuffer ime(InputMethodStyle::kTelex, modern_tone,
+                          /*uo_horn=*/true, /*ng_to_ngh=*/true,
+                          /*ngh_to_ng=*/true);
+    EXPECT_EQ(SimulateTyping(ime,
+                             u"ngoao ngoaos ngoaso khoeo ngoeos ngoeso "
+                             u"toio toois muoosn muosno conof soos sooocs "),
+              u"ngoao ngoáo ngoáo khoeo ngoéo ngoéo tôi tối muốn muốn cồn số "
+              u"soóc ");
+  }
+}
+
 TEST(InputMethodBufferTest, TypingContinuesFromSeededPlainText) {
   InputMethodBuffer ime(InputMethodStyle::kTelex, /*modern_tone=*/true,
                         /*uo_horn=*/true, /*ng_to_ngh=*/true,

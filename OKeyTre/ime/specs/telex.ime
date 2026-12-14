@@ -162,7 +162,8 @@ CODA            (ch|ng|nh|[cmnpt])?
 ^({ONSET}{V_NO_E_FAM}*)({CIRC_E})({V_NO_E_FAM}*{CODA})          + e          --> $1{CIRC_E($2)}$3
 
 ^({ONSET}{V_NO_PLAIN_O}*)({!CIRC_O})({V_NO_PLAIN_O}*{CODA})     + o          --> $1{!CIRC_O($2)}$3$0
-^({ONSET}{V_NO_O_FAM}*)({CIRC_O})({V_NO_O_FAM}*{CODA})          + o          --> $1{CIRC_O($2)}$3
+// Only 'i' or a coda can follow "ô", so "oa" / "oe" + 'o' stays "oao" / "oeo" ("ngoáo", "khoeo")
+^({ONSET}{V_NO_O_FAM}*)({CIRC_O})({I_ANY}?{CODA})               + o          --> $1{CIRC_O($2)}$3
 ?uoHorn ^({ONSET})({!HORN_U})                                   + o          --> $1$2ơ
 
 /* 4. Horn / Breve ('w') Rules: Diphthong Undo, Open -huo, Diphthongs, Single + Undo */
@@ -252,6 +253,12 @@ CODA            (ch|ng|nh|[cmnpt])?
 "teen"    + 'f' --> "teenf"
 "baa"     + 's' --> "baas"
 "sooc"    + 's' --> "soóc"
+"ngoa"    + 'o' --> "ngoao"
+"khoe"    + 'o' --> "khoeo"
+"ngóa"    + 'o' --> "ngoáo"
+"toi"     + 'o' --> "tôi"
+"muoi"    + 'o' --> "muôi"
+"con"     + 'o' --> "côn"
 "goong"   + 'f' --> "goòng"
 "sê"      + 'e' --> "see"
 "a"       + 's' --> "á"
