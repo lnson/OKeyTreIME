@@ -253,9 +253,10 @@ inline constexpr size_t kMaxBacktrackSlice = 31;
 inline constexpr size_t kMaxBacktrackInsts = 128;
 inline constexpr size_t kMaxBacktrackTags = 64;
 
-// Ordered backtracking over the same bytecode. Each (instruction, offset) pair
-// is tried once, in priority order, so it picks the same submatches as the
-// PikeVM in O(instructions * slice) without allocating.
+// Ordered backtracking over the same bytecode. Branches are tried in priority
+// order, so it picks the same submatches as the PikeVM. Each split is tried
+// once per offset, and every loop goes through a split, which bounds the search
+// to O(instructions * slice) without allocating.
 struct Backtracker {
   const CompactPikeVMInst* insts;
   const ECBitSet* bitsets;
@@ -264,7 +265,7 @@ struct Backtracker {
   uint8_t tag_count;
   int8_t ecs[kMaxBacktrackSlice];        // class of each letter
   int8_t tags[kMaxBacktrackTags];        // offset, or -1 when not reached
-  uint32_t visited[kMaxBacktrackInsts];  // one bit per offset
+  uint32_t visited[kMaxBacktrackInsts];  // for splits, one bit per offset
 
   // Every field can hold its largest value.
   static_assert(std::numeric_limits<decltype(inst_count)>::max() >=
@@ -283,29 +284,38 @@ struct Backtracker {
       std::numeric_limits<std::decay_t<decltype(visited[0])>>::digits >
       kMaxBacktrackSlice);
 
+  bool MatchesAt(CompactPikeVMInst char_class, size_t pos) const noexcept {
+    return pos < len && bitsets[char_class.Arg1()].Contains(ecs[pos]);
+  }
+
   bool Run(size_t pc, size_t pos) noexcept {
     while (pc < inst_count) {
-      const uint32_t bit = uint32_t{1} << pos;
-      if ((visited[pc] & bit) != 0) return false;
-      visited[pc] |= bit;
       const CompactPikeVMInst inst = insts[pc];
       switch (inst.GetOp()) {
         case PikeVMInst::Op::kMatch:
           return pos == len;
         case PikeVMInst::Op::kCharClass:
-          if (pos == len || !bitsets[inst.Arg1()].Contains(ecs[pos])) {
-            return false;
-          }
+          if (!MatchesAt(inst, pos)) return false;
           ++pos;
           ++pc;
           break;
         case PikeVMInst::Op::kJump:
           pc = inst.Arg1();
           break;
-        case PikeVMInst::Op::kSplit:
-          if (Run(inst.Arg1(), pos)) return true;
+        case PikeVMInst::Op::kSplit: {
+          const uint32_t bit = uint32_t{1} << pos;
+          if ((visited[pc] & bit) != 0) return false;
+          visited[pc] |= bit;
+          // Skip a branch whose first letter cannot match.
+          const CompactPikeVMInst first = insts[inst.Arg1()];
+          if ((first.GetOp() != PikeVMInst::Op::kCharClass ||
+               MatchesAt(first, pos)) &&
+              Run(inst.Arg1(), pos)) {
+            return true;
+          }
           pc = inst.Arg2();
           break;
+        }
         case PikeVMInst::Op::kSaveTag:
           if (const size_t tag = inst.Arg1(); tag < tag_count) {
             const int8_t previous = tags[tag];
